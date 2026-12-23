@@ -11,6 +11,8 @@ version opens with a `> ` summary line, which the update pill shows.
 
 ## [Unreleased]
 
+> HEISS UI now speaks seven languages
+
 ### Added
 - HEISS UI speaks German, Spanish, Brazilian Portuguese, Russian, Simplified
   Chinese and Japanese. It follows your browser's language; **Settings ›
