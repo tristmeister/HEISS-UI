@@ -11,6 +11,8 @@ version opens with a `> ` summary line, which the update pill shows.
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-23
+
 > HEISS UI now speaks seven languages
 
 ### Added
@@ -1192,7 +1194,8 @@ notes cover everything that changed since the fork.
 The baseline HEISS UI grew from, forked from
 [J-AI Studio](https://github.com/jasperdevs/J-AI-Studio). Never tagged.
 
-[Unreleased]: https://github.com/tristmeister/HEISS-UI/compare/v0.18.2...HEAD
+[Unreleased]: https://github.com/tristmeister/HEISS-UI/compare/v0.19.0...HEAD
+[0.19.0]: https://github.com/tristmeister/HEISS-UI/compare/v0.18.2...v0.19.0
 [0.18.2]: https://github.com/tristmeister/HEISS-UI/compare/v0.18.1...v0.18.2
 [0.18.1]: https://github.com/tristmeister/HEISS-UI/compare/v0.18.0...v0.18.1
 [0.18.0]: https://github.com/tristmeister/HEISS-UI/compare/v0.17.0...v0.18.0
