@@ -11,6 +11,9 @@ version opens with a `> ` summary line, which the update pill shows.
 
 ## [Unreleased]
 
+### Added
+- Russian interface translation, with an English / Русский selector in Settings › General. Language changes update the interface without resetting prompts or generation settings, persist in this browser, and synchronize across its open tabs.
+
 ## [0.18.2] - 2026-11-18
 
 > Faster results and a few fixes
