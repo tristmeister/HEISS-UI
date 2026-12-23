@@ -1,4 +1,4 @@
-import { t } from '../i18n/core.js';
+import { fromServer, getLanguage, msg, t, tn } from '../i18n/core.js';
 import { useLanguage } from '../i18n/react';
 import React, { lazy, Suspense, memo, useCallback, useEffect, useRef, useState } from 'react';
 import { VideoPreview } from './VideoPreview';
@@ -22,7 +22,6 @@ export type ControlDensity = "full" | "compact" | "mini";
 const VideoViewer = lazy(() => import('./VideoViewer'));
 
 export function Field({ label, children }: { label: React.ReactNode; children: React.ReactNode }) {
-  useLanguage();
   return (
     <label className="field">
       <span>{label}</span>
@@ -79,7 +78,6 @@ function MediaComponent({ item, muted = false }: { item: Output & { thumbnailUrl
 export const Media = memo(MediaComponent, (previous, next) => previous.item === next.item && previous.muted === next.muted);
 
 export function Skeleton({ className = "" }: { className?: string }) {
-  useLanguage();
   return <span className={cn("skeleton", className)} aria-hidden="true" />;
 }
 
@@ -117,7 +115,6 @@ export function StudioSelect({ value, onChange, options, label }: { value: strin
 }
 
 export function Tip({ content, side = "bottom", forceOpen, children }: { content: React.ReactNode; side?: "top" | "right" | "bottom" | "left"; /** false keeps it shut, e.g. while a tooltip inside it speaks instead. */ forceOpen?: boolean; children: React.ReactElement }) {
-  useLanguage();
   return (
     <FluidTooltip content={content} side={side} sideOffset={10} forceOpen={forceOpen} className="heiss-tooltip bg-transparent text-foreground px-2.5 py-1.5 rounded-[12px]">
       {children}
@@ -132,7 +129,7 @@ export function Tip({ content, side = "bottom", forceOpen, children }: { content
 export function BetaTag({ className }: { className?: string }) {
   useLanguage();
   // The hidden comma keeps a screen reader from reading "VideoBeta" as one word.
-  return <span className={cn("beta-tag", className)}><span className="sr-only">, </span>{t("Beta")}</span>;
+  return <span className={cn("beta-tag", className)}><span className="sr-only">, </span>{t("Beta")}</span>; // i18n-ignore: one word
 }
 
 /** Small "i" affordance for the one explanation a control genuinely needs. */
@@ -145,6 +142,11 @@ export function InfoTip({ content, side = "top" }: { content: React.ReactNode; s
       </button>
     </Tip>
   );
+}
+
+/** A control's name inside a sentence: English lowers it there ("Decrease steps"), other languages keep it as it is. */
+export function inSentence(label: string) {
+  return getLanguage() === "en" ? label.toLowerCase() : label;
 }
 
 export function NumberPicker({
@@ -253,7 +255,7 @@ export function NumberPicker({
     setEditing(false);
   };
 
-  const labelLower = label.toLowerCase();
+  const labelInSentence = inSentence(label);
   const showSteppers = density !== "mini";
   return (
     <div
@@ -265,10 +267,10 @@ export function NumberPicker({
       ) : (
         <Tip content={label}><span className="number-picker-icon" aria-hidden="true">{icon}</span></Tip>
       )}
-      {showSteppers ? <Tip content={t("Decrease {0}", { "0": (labelLower) })}><button
+      {showSteppers ? <Tip content={t("Decrease {name}", { name: labelInSentence })}><button
         type="button"
         className="number-picker-btn"
-        aria-label={t("Decrease {0}", { "0": (labelLower) })}
+        aria-label={t("Decrease {name}", { name: labelInSentence })}
         disabled={value <= min}
         onPointerDown={(event) => { event.preventDefault(); startHold(-1); }}
         // Enter or Space from the keyboard: a click with no pointer behind it (detail 0).
@@ -296,14 +298,14 @@ export function NumberPicker({
           }}
         />
       ) : density === "full" ? (
-        <button type="button" className="number-picker-value" onClick={beginEdit} aria-label={t("{0}: {1}, click to edit", { "0": (label), "1": (formatValue(value)) })}><AnimatedNumber value={formatValue(value)} /></button>
+        <button type="button" className="number-picker-value" onClick={beginEdit} aria-label={t("{name}: {value}, click to edit", { name: label, value: formatValue(value) })}><AnimatedNumber value={formatValue(value)} /></button>
       ) : (
-        <Tip content={t("{0}: {1} - click to edit", { "0": (label), "1": (formatValue(value)) })}><button type="button" className="number-picker-value" onClick={beginEdit} aria-label={t("{0}: {1}, click to edit", { "0": (label), "1": (formatValue(value)) })}><AnimatedNumber value={formatValue(value)} /></button></Tip>
+        <Tip content={t("{name}: {value} - click to edit", { name: label, value: formatValue(value) })}><button type="button" className="number-picker-value" onClick={beginEdit} aria-label={t("{name}: {value}, click to edit", { name: label, value: formatValue(value) })}><AnimatedNumber value={formatValue(value)} /></button></Tip>
       )}
-      {showSteppers ? <Tip content={t("Increase {0}", { "0": (labelLower) })}><button
+      {showSteppers ? <Tip content={t("Increase {name}", { name: labelInSentence })}><button
         type="button"
         className="number-picker-btn"
-        aria-label={t("Increase {0}", { "0": (labelLower) })}
+        aria-label={t("Increase {name}", { name: labelInSentence })}
         disabled={value >= max}
         onPointerDown={(event) => { event.preventDefault(); startHold(1); }}
         // Enter or Space from the keyboard: a click with no pointer behind it (detail 0).
@@ -413,7 +415,7 @@ export function AspectPicker({ value, options, onChange, currentSize, defaultSiz
 
   return (
     <div className={cn("aspect-picker", density !== "full" && `is-density-${density}`)} ref={pickerRef} data-open-surface={open || undefined}>
-      <Tip content={density === "full" ? t("Size: {0}", { "0": (what) }) : t("Size: {0}", { "0": (what) })}><button ref={triggerRef} type="button" data-open-trigger className={cn("aspect-trigger", heldWidth !== null && "is-held")} style={heldWidth ? { width: heldWidth } : undefined} aria-label={t("Size: {0}", { "0": (what) })} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((next) => !next)}>
+      <Tip content={t("Size: {size}", { size: what })}><button ref={triggerRef} type="button" data-open-trigger className={cn("aspect-trigger", heldWidth !== null && "is-held")} style={heldWidth ? { width: heldWidth } : undefined} aria-label={t("Size: {size}", { size: what })} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((next) => !next)}>
           {/* The shape drawn to fit an 18 × 14 box, so every ratio sits in the same slot. */}
           <span className="aspect-shape-slot">
             <span className="aspect-shape" style={triggerShapeStyle(face.width, face.height)} />
@@ -501,23 +503,27 @@ export function AspectPicker({ value, options, onChange, currentSize, defaultSiz
   );
 }
 
+const familyNames: Record<string, string> = { "z-image": "Z image", checkpoint: msg("Checkpoint"), wan: msg("Wan video"), custom: msg("Workflow") };
+
 export function familyLabel(profile: Profile | null) {
   if (!profile) return "";
   if (profile.familyName) return profile.familyName;
-  if (profile.family === "z-image") return "Z image";
-  if (profile.family === "checkpoint") return "Checkpoint";
-  if (profile.family === "wan") return "Wan video";
-  if (profile.family === "custom") return "Workflow";
-  return profile.family;
+  const name = familyNames[profile.family];
+  return name ? t(name) : profile.family;
+}
+
+/** The family as a search finds it: as shown, and in English. */
+export function familySearchText(profile: Profile) {
+  return `${familyLabel(profile)} ${profile.familyName || familyNames[profile.family] || ""}`;
 }
 
 /** What an unready model still lacks, in the words the gallery badges use; "" when it can run. */
 export function setupNote(profile: Profile | null) {
   const missing = profile?.missing || [];
   if (!missing.length) return "";
-  if (missing.some((item) => item.part === "comfy" && !item.nodePack)) return "Needs a newer ComfyUI";
-  if (missing.some((item) => item.nodePack)) return "Needs ComfyUI nodes";
-  return `Needs ${missing.length} file${missing.length === 1 ? "" : "s"}`;
+  if (missing.some((item) => item.part === "comfy" && !item.nodePack)) return t("Needs a newer ComfyUI");
+  if (missing.some((item) => item.nodePack)) return t("Needs ComfyUI nodes");
+  return tn(missing.length, "Needs {n} file", "Needs {n} files");
 }
 
 /** Favorites and recents for the model menu, and how to change them. */
@@ -532,7 +538,7 @@ const menuSearchFrom = 9;
 const menuRecentLimit = 4;
 
 function profileText(profile: Profile) {
-  return `${profile.displayName || ""} ${profile.label || ""} ${profile.description || ""} ${familyLabel(profile)}`.toLowerCase();
+  return `${profile.displayName || ""} ${profile.label || ""} ${profile.description || ""} ${fromServer(profile.description) || ""} ${familySearchText(profile)}`.toLowerCase();
 }
 
 /** The model file's size, quietly, and whether it fits the memory ComfyUI has (never a warning). */
@@ -570,7 +576,7 @@ function ModelAbilities({ profile, showInpaint = true, onHover }: { profile: Pro
 }
 
 export function ModelPicker({ value, profiles, showInpaint = true, onChange, compact = false, badges = {}, density = "full", emptyHint = "", onFindModels, onGetModels, strayCount = 0, menu }: { value: string; profiles: Profile[]; showInpaint?: boolean; onChange: (value: string) => void; compact?: boolean; badges?: Record<string, string>; density?: ControlDensity; emptyHint?: string; onFindModels?: () => void; onGetModels?: () => void; strayCount?: number; menu?: ModelMenuState }) {
-  useLanguage();
+  const language = useLanguage();
   const hardware = useHardware();
   const [abilityRow, setAbilityRow] = React.useState("");
   const [open, setOpen] = useState(false);
@@ -609,10 +615,10 @@ export function ModelPicker({ value, profiles, showInpaint = true, onChange, com
     return [
       { id: "favorites", label: t("Favorites"), rows: starred },
       { id: "recent", label: t("Recent"), rows: recent },
-      { id: "all", label: starred.length || recent.length ? "All models" : "", rows: models },
+      { id: "all", label: starred.length || recent.length ? t("All models") : "", rows: models },
       { id: "workflows", label: t("Your workflows"), rows: workflows }
     ].filter((section) => section.rows.length);
-  }, [menu, profiles, query]);
+  }, [menu, profiles, query, language]);
   const flat = React.useMemo(() => sections.flatMap((section) => section.rows), [sections]);
 
   // Opening scrolls the current model into view; a search starts on its first hit.
@@ -662,7 +668,7 @@ export function ModelPicker({ value, profiles, showInpaint = true, onChange, com
   let rowIndex = -1;
   return (
     <div className={cn("model-picker", compact && "is-compact", density !== "full" && `is-density-${density}`)} ref={pickerRef} data-open-surface={open || undefined}>
-      <Tip content={selected ? t("{0}{1} · choose a model", { "0": (selected.displayName || selected.label), "1": (setupNote(selected) ? ` · ${setupNote(selected)}` : t("")) }) : t("Choose a model")}><button ref={triggerRef} type="button" data-open-trigger className={cn("model-trigger", setupNote(selected) && "needs-setup")} aria-haspopup="listbox" aria-expanded={open} onClick={() => (open ? close() : setOpen(true))}>
+      <Tip content={selected ? [selected.displayName || selected.label, setupNote(selected), t("choose a model")].filter(Boolean).join(" · ") : t("Choose a model")}><button ref={triggerRef} type="button" data-open-trigger className={cn("model-trigger", setupNote(selected) && "needs-setup")} aria-haspopup="listbox" aria-expanded={open} onClick={() => (open ? close() : setOpen(true))}>
           {setupNote(selected) ? <span className="model-setup-flag" aria-label={setupNote(selected)} /> : null}
           {compact ? (
             <span className="model-copy"><strong>{selected?.displayName || selected?.label || t("No model")}</strong></span>
@@ -681,13 +687,13 @@ export function ModelPicker({ value, profiles, showInpaint = true, onChange, com
               <strong>{t("No models yet")}</strong>
               <span>{emptyHint || t("No usable models in ComfyUI yet.")}</span>
               {onGetModels && !strayCount ? <button type="button" className="btn is-primary model-menu-find-cta" onClick={() => { close(); onGetModels(); }}>{t("Get a model")}</button>
-                : onFindModels ? <button type="button" className="btn is-primary model-menu-find-cta" onClick={() => { close(); onFindModels(); }}>{strayCount ? t("Add {0} model{1}", { "0": (strayCount), "1": (strayCount === 1 ? t("") : t("s")) }) : t("Find models")}</button> : null}
+                : onFindModels ? <button type="button" className="btn is-primary model-menu-find-cta" onClick={() => { close(); onFindModels(); }}>{strayCount ? tn(strayCount, "Add {n} model", "Add {n} models") : t("Find models")}</button> : null}
             </div>
           )}
           {searchable ? (
             <label className="model-menu-search">
               <Search size={14} aria-hidden="true" />
-              <input ref={searchRef} className="is-framed" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("Search {0} models", { "0": (profiles.length) })} aria-label={t("Search models")} aria-activedescendant={cursor >= 0 ? `${menuId}-row-${cursor}` : undefined} spellCheck={false} autoComplete="off" />
+              <input ref={searchRef} className="is-framed" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={tn(profiles.length, "Search {n} model", "Search {n} models")} aria-label={t("Search models")} aria-activedescendant={cursor >= 0 ? `${menuId}-row-${cursor}` : undefined} spellCheck={false} autoComplete="off" />
               {query ? <button type="button" className="model-menu-clear" aria-label={t("Clear search")} onClick={() => { setQuery(""); searchRef.current?.focus(); }}><X size={12} /></button> : null}
             </label>
           ) : null}
@@ -704,7 +710,7 @@ export function ModelPicker({ value, profiles, showInpaint = true, onChange, com
                     const { size, fits } = sizeNote(profile, hardware);
                     return (
                       <div key={`${section.id}:${profile.id}`} className={cn("model-row", starred && "is-starred")}>
-                        <Tip content={`${profile.displayName || profile.label}${fits ? " · fits this computer" : ""}`} forceOpen={abilityRow === `${section.id}:${profile.id}` ? false : undefined}><button
+                        <Tip content={[profile.displayName || profile.label, fits ? t("fits this computer") : ""].filter(Boolean).join(" · ")} forceOpen={abilityRow === `${section.id}:${profile.id}` ? false : undefined}><button
                             type="button"
                             role="option"
                             aria-selected={profile.id === value}
@@ -717,13 +723,13 @@ export function ModelPicker({ value, profiles, showInpaint = true, onChange, com
                               <strong>{profile.displayName || profile.label}</strong>
                               {setupNote(profile) ? <em className="is-setup">{setupNote(profile)}</em> : (
                                 // The family once, under the name, instead of a pill beside a line that said it too.
-                                <em>{profile.description || familyLabel(profile)}{size ? <span className="model-size"> · {size}</span> : null}</em>
+                                <em>{fromServer(profile.description) || familyLabel(profile)}{size ? <span className="model-size"> · {size}</span> : null}</em>
                               )}
                             </span>
                             <span className="model-tags"><ModelAbilities profile={profile} showInpaint={showInpaint} onHover={(hovering) => setAbilityRow(hovering ? `${section.id}:${profile.id}` : "")} />{badge ? <span className="model-badge">{badge}</span> : null}</span>
                           </button></Tip>
                         {menu ? (
-                          <button type="button" className="model-star" aria-pressed={starred} aria-label={starred ? t("Remove {0} from favorites", { "0": (profile.displayName || profile.label) }) : t("Add {0} to favorites", { "0": (profile.displayName || profile.label) })} onClick={() => menu.toggleFavorite(profile.id)}>
+                          <button type="button" className="model-star" aria-pressed={starred} aria-label={starred ? t("Remove {name} from favorites", { name: profile.displayName || profile.label }) : t("Add {name} to favorites", { name: profile.displayName || profile.label })} onClick={() => menu.toggleFavorite(profile.id)}>
                             <Star size={13} fill={starred ? "currentColor" : "none"} />
                           </button>
                         ) : null}
@@ -732,13 +738,13 @@ export function ModelPicker({ value, profiles, showInpaint = true, onChange, com
                   })}
                 </div>
               ))}
-              {query && !flat.length ? <div className="model-menu-none">{t("Nothing matches “")}{query.trim()}”.</div> : null}
+              {query && !flat.length ? <div className="model-menu-none">{t("Nothing matches “{query}”.", { query: query.trim() })}</div> : null}
             </div>
           ) : null}
           {onFindModels && profiles.length ? (
             // Always one tap from where people notice a model is missing.
             <button type="button" className={cn("model-menu-find", strayCount > 0 && "has-found")} onClick={() => { close(); onFindModels(); }}>
-              <span>{strayCount ? t("{0} model{1} found", { "0": (strayCount), "1": (strayCount === 1 ? t("") : t("s")) }) : t("Find more models")}</span>
+              <span>{strayCount ? tn(strayCount, "{n} model found", "{n} models found") : t("Find more models")}</span>
               <em>{strayCount ? t("Add") : t("Search")}</em>
             </button>
           ) : null}

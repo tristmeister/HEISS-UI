@@ -1,17 +1,18 @@
-import { t } from '../i18n/core.js';
-import { useLanguage } from '../i18n/react';
+import { t, tn } from '../i18n/core.js';
+import { rich, useLanguage } from '../i18n/react';
 import React from 'react';
 import { GridAutoplayButton } from './GridAutoplayButton';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useDragControls, useReducedMotion } from 'framer-motion';
-import { ArrowLeft, ArrowUp, Check, CheckCircle2, ChevronRight, Columns2, CircleStop, Dices, Download, Eye, EyeOff, History, ImagePlus, Info, LockKeyhole, MoreHorizontal, RefreshCw, Search, Share, SlidersHorizontal, Square, Star, Trash2, Wand2, X } from 'lucide-react';
+import { ArrowLeft, ArrowUp, Check, CheckCircle2, ChevronRight, Columns2, CircleStop, Dices, Download, Eye, EyeOff, History, ImagePlus, Info, Languages, LockKeyhole, MoreHorizontal, RefreshCw, Search, Share, SlidersHorizontal, Square, Star, Trash2, Wand2, X } from 'lucide-react';
 import { cn, aspectIconStyle } from './format';
-import { familyLabel, setupNote } from './components';
+import { familyLabel, familySearchText, setupNote } from './components';
 import { downloadUrl } from './GalleryTile';
 import { canUpscaleItem, shortLeft, upscaledWithRun, upscaleLeftLine, upscaleTooltip, useUpscaleClock } from './useUpscale';
 import { UpscaleArrow } from './UpscaleArrow';
 import { ReferenceSlots } from './ReferenceMediaPicker';
-import { haptic, HapticTarget } from './phoneControls';
+import { haptic, HapticTarget, PhoneSelect } from './phoneControls';
+import { useLanguageChoice } from './useLanguageChoice';
 import { Media } from './components';
 import { useFocusTrap } from './useFocusTrap';
 import { useHistoryDismiss } from './useHistoryDismiss';
@@ -211,7 +212,7 @@ export async function shareItems(items: GalleryItem[], showToast: ShowToast) {
     // Browsers drop downloads fired in one burst.
     await new Promise((resolve) => setTimeout(resolve, 450));
   }
-  showToast(t("Saved {0} images to downloads", { "0": (ready.length) }), 'success');
+  showToast(tn(ready.length, 'Saved {n} image to downloads', 'Saved {n} images to downloads'), 'success');
 }
 
 /* ------------------------------------------------------------ Item actions */
@@ -231,9 +232,9 @@ export type PhoneItemActions = {
 };
 
 function upscaleLabel(item: GalleryItem) {
-  if (item.upscale?.status === 'running') return 'Stop upscale';
-  if (item.upscale?.url) return item.upscaleActive ? 'Show original' : 'Show upscale';
-  return 'Upscale';
+  if (item.upscale?.status === 'running') return t('Stop upscale');
+  if (item.upscale?.url) return item.upscaleActive ? t('Show original') : t('Show upscale');
+  return t('Upscale');
 }
 
 /** The sheet's upscale row; a running upscale says how long is left under its label. Its own component, so the clock re-renders it alone. */
@@ -258,8 +259,8 @@ function UpscaleBarButton({ item, actions }: { item: GalleryItem; actions: Phone
   const stepRatio = item.upscale?.progress?.max ? Math.min(1, Math.max(0, item.upscale.progress.value / item.upscale.progress.max)) : 0;
   const ratio = clock.ratio ?? (clock.leftMs !== null ? 0 : stepRatio);
   const label = running
-    ? clock.leftMs === null ? 'Stop' : clock.leftMs <= 1500 ? 'Almost' : shortLeft(clock.leftMs)
-    : item.upscale?.url ? (item.upscaleActive ? 'Original' : 'Upscale') : 'Upscale';
+    ? clock.leftMs === null ? t('Stop') : clock.leftMs <= 1500 ? t('Almost') : shortLeft(clock.leftMs)
+    : item.upscale?.url ? (item.upscaleActive ? t('Original') : t('Upscale')) : t('Upscale');
   return (
     <button type="button" className={cn(item.upscaleActive && item.upscale?.url && 'is-on')} aria-label={running ? upscaleTooltip(item, clock.leftMs) : undefined} disabled={actions.upscaleBusy(item)} onClick={() => (running ? actions.cancelUpscale(item) : actions.upscale(item))}>
       <i className={cn('viewer-phone-upscale', running && 'is-running', running && !ratio && 'is-indeterminate', running && clock.ratio !== null && 'is-timed')}>
@@ -304,7 +305,7 @@ export function ItemActionSheet({ item, onClose, actions, onSelect }: { item: Ga
               ? <button type="button" className="phone-row" onClick={() => run(() => actions.unhide(item))}><Eye size={20} /><span>{t("Move to gallery")}</span></button>
               : <button type="button" className="phone-row" onClick={() => run(() => actions.hide(item))}><EyeOff size={20} /><span>{t("Move to Hidden")}</span></button>
           ) : null}
-          {onSelect && (item.status === 'done' || item.status === 'error') ? <button type="button" className="phone-row" onClick={() => run(() => onSelect(item))}><CheckCircle2 size={20} /><span>{t("Select several")}<small>{t("Then save, hide or delete them together")}</small></span><HapticTarget /></button> : null}
+          {onSelect && (item.status === 'done' || item.status === 'error') ? <button type="button" className="phone-row" onClick={() => run(() => onSelect(item))}><CheckCircle2 size={20} /><span>{t("Select several")}<small>{t("Then save, hide or delete them together")}</small></span><HapticTarget /></button> : null}{/* i18n-ignore: a label and its note */}
           <button type="button" className="phone-row is-danger" onClick={() => run(() => { haptic('warning'); actions.remove(item); })}><Trash2 size={20} /><span>{t("Delete")}</span><HapticTarget /></button>
         </div>
       ) : null}
@@ -382,10 +383,10 @@ export function PhoneShell({ view, galleryBody, canUseNegativePrompt, comfyOffli
   const upscalingCount = gallery.filter((item) => item.upscale?.status === 'running' || (item.status === 'pending' && item.progress?.upscaling)).length;
   const generatingCount = Math.max(0, runningCount - upscalingCount);
   const runningLabel = !upscalingCount
-    ? generatingCount === 1 ? 'Generating 1 image' : `Generating ${generatingCount}`
+    ? tn(generatingCount, 'Generating {n} image', 'Generating {n}')
     : !generatingCount
-      ? upscalingCount === 1 ? 'Upscaling 1 image' : `Upscaling ${upscalingCount}`
-      : `Generating ${generatingCount} · upscaling ${upscalingCount}`;
+      ? tn(upscalingCount, 'Upscaling {n} image', 'Upscaling {n}')
+      : t('Generating {generating} · upscaling {upscaling}', { generating: generatingCount, upscaling: upscalingCount });
   const stepLine = pending.length === 1 ? progressLine(pending[0].progress) : withSteps.length ? `${Math.round(progress * 100)}%` : '';
 
   // A finished run shows itself: a small card slides up, tap to open.
@@ -411,7 +412,7 @@ export function PhoneShell({ view, galleryBody, canUseNegativePrompt, comfyOffli
   const restarting = Boolean(comfyStatus?.restarting);
   const connected = Boolean(comfyStatus?.connected);
   const statusText = restarting ? t('ComfyUI is restarting') : comfyStatus?.busy ? t('ComfyUI is busy') : connected ? `${t('ComfyUI connected')}${comfyStatus?.device ? ` · ${comfyStatus.device}` : ''}` : comfyStatus?.checked ? t('ComfyUI is offline') : t('Checking ComfyUI…');
-  const workflowName = currentProfile?.displayName || currentProfile?.label || 'Choose a model';
+  const workflowName = currentProfile?.displayName || currentProfile?.label || t('Choose a model');
   const quickGo = Boolean(prompt.trim()) && !generateDisabled && !comfyOffline && !restarting;
 
   return (
@@ -419,7 +420,7 @@ export function PhoneShell({ view, galleryBody, canUseNegativePrompt, comfyOffli
       {selecting ? (
         <header className="phone-bar is-selecting">
           <button type="button" className="phone-icon" aria-label={t("Stop selecting")} onClick={endSelection}><X size={22} /></button>
-          <div className="phone-title"><span>{selectedItems.length ? t("{0} selected", { "0": (selectedItems.length) }) : t("Select images")}</span></div>
+          <div className="phone-title"><span>{selectedItems.length ? t('{n} selected', { n: selectedItems.length }) : t("Select images")}</span></div>
           <button type="button" className="phone-pill" onClick={() => { haptic('tap'); setSelection(new Set(selectedItems.length === selectable.length ? [] : selectable.map((item) => item.id))); }}>
             {selectedItems.length === selectable.length && selectable.length ? t("None") : t("All")}
             <HapticTarget />
@@ -427,7 +428,7 @@ export function PhoneShell({ view, galleryBody, canUseNegativePrompt, comfyOffli
         </header>
       ) : null}
       <header className={cn('phone-bar', selecting && 'is-behind')}>
-        <button type="button" className={cn('phone-status', restarting ? 'is-restarting' : connected ? 'is-connected' : comfyStatus?.checked ? 'is-offline' : 'is-checking')} aria-label={t("{0}. Check again", { "0": (statusText) })} onClick={retryComfyStatus}>
+        <button type="button" className={cn('phone-status', restarting ? 'is-restarting' : connected ? 'is-connected' : comfyStatus?.checked ? 'is-offline' : 'is-checking')} aria-label={t('{status}. Check again', { status: statusText })} onClick={retryComfyStatus}>
           <span />
         </button>
         <div className="phone-title">
@@ -477,7 +478,7 @@ export function PhoneShell({ view, galleryBody, canUseNegativePrompt, comfyOffli
         <div className={cn('phone-create-pill', hiddenSpace && 'is-hidden')}>
           <button type="button" className="phone-create-open" onClick={() => setCreateOpen(true)}>
             <strong className={cn(!prompt.trim() && 'is-placeholder')}>{prompt.trim() ? truncate(prompt, 90) : view.referenceInpaint?.mask ? t("Describe what the painted part becomes…") : hiddenSpace ? t("Describe what to make, privately…") : t("Describe what to make…")}</strong>
-            <small>{stepLine ? <span className="phone-step-line">{pending.length > 1 ? t("Generating {0} · ", { "0": (pending.length) }) : t("Generating · ")}{stepLine}{pending.length === 1 && pending[0].progress?.endsAt ? <> · <RunLeft progress={pending[0].progress} /></> : null}</span> : workflowName}</small>
+            <small>{stepLine ? <span className="phone-step-line">{pending.length > 1 ? tn(pending.length, 'Generating {n} image', 'Generating {n}') : t('Generating')} · {stepLine}{pending.length === 1 && pending[0].progress?.endsAt ? <> · <RunLeft progress={pending[0].progress} /></> : null}</span> : workflowName}</small>
           </button>
           <button
             type="button"
@@ -561,8 +562,8 @@ function CreateSheet({ view, open, onClose, canUseNegativePrompt, comfyOffline }
   const tier: SizeTier = customSize ? 'custom' : sizeTier || 'none';
   const size = sizeMenuModel({ value: aspectPickerValue, options: aspectOptions || [], currentSize: aspectValue, defaultSize: defaultAspectSize, tier, native: currentProfile?.native, sizeMax, limits: customLimits, savedSizes, targetArea: sizeArea || 0, offerTwoK: Boolean(sizeTiers?.includes('2k')) });
   // A long run says so before it starts; a quick one needs no warning.
-  const estimate = generationEstimate?.ms && generationEstimate.ms >= 45_000 ? `Takes ${estimatePhrase(generationEstimate)}.` : '';
-  const reason = restarting ? <>{t("ComfyUI is restarting.")}{" "}<RestartEtaText fallback="Back in a few seconds." /></> : comfyOffline ? 'ComfyUI is offline.' : !prompt.trim() ? '' : generateDisabled ? generateDisabledReason : estimate;
+  const estimate = generationEstimate?.ms && generationEstimate.ms >= 45_000 ? t('Takes {time}.', { time: estimatePhrase(generationEstimate) }) : '';
+  const reason = restarting ? <>{t("ComfyUI is restarting.")}{" "}<RestartEtaText fallback={t('Back in a few seconds.')} /></> : comfyOffline ? t('ComfyUI is offline.') : !prompt.trim() ? '' : generateDisabled ? generateDisabledReason : estimate;
 
   const go = () => {
     haptic('tap');
@@ -592,7 +593,7 @@ function CreateSheet({ view, open, onClose, canUseNegativePrompt, comfyOffline }
           >
             {restarting ? <><RefreshCw size={18} className="spin" />{t("Restarting…")}</>
               : comfyOffline ? <><RefreshCw size={18} className={cn(comfyRetrying && 'spin')} /> {comfyRetrying ? t("Checking…") : t("Check again")}</>
-              : <><ArrowUp size={20} strokeWidth={2.4} /> {mode === 'image' && count > 1 ? t("Generate {0}", { "0": (count) }) : t("Generate")}</>}
+              : <><ArrowUp size={20} strokeWidth={2.4} /> {mode === 'image' && count > 1 ? t('Generate {n}', { n: count }) : t("Generate")}</>}
             <HapticTarget />
           </button>
         </>
@@ -606,7 +607,7 @@ function CreateSheet({ view, open, onClose, canUseNegativePrompt, comfyOffline }
           selected={referenceAssets || []}
           onSelect={selectReferenceAsset}
           onRemove={removeReferenceAsset}
-          confirmDelete={(asset) => confirmAction({ title: t("Delete {0}?", { "0": (asset.name) }), description: t("It’s removed from uploads."), action: t("Delete"), destructive: true })}
+          confirmDelete={(asset) => confirmAction({ title: t('Delete {name}?', { name: asset.name }), description: t("It’s removed from uploads."), action: t("Delete"), destructive: true })}
           onError={(message) => showToast(message, 'error')}
         />
         {/* Edit or Reference, in plain sight: on a phone there's no hover to open the chip's menu, and no tooltip to say what each does. */}
@@ -662,14 +663,14 @@ function CreateSheet({ view, open, onClose, canUseNegativePrompt, comfyOffline }
 
       {String(seed || '').trim() ? (
         <button type="button" className="phone-row phone-seed" onClick={() => setSeed('')}>
-          <Dices size={20} /><span>{t("Seed")}{" "}{String(seed).trim()}{t("is fixed")}<small>{t("Tap for a random seed")}</small></span>
+          <Dices size={20} /><span>{t('Seed {seed} is fixed', { seed: String(seed).trim() })}<small>{t("Tap for a random seed")}</small></span>{/* i18n-ignore: a label and its note */}
         </button>
       ) : null}
 
       <div className="phone-group">
         <button type="button" className="phone-row" onClick={() => setSheet('workflow')}>
           <SlidersHorizontal size={20} />
-          <span>{currentProfile?.displayName || currentProfile?.label || t("Choose a model")}<small>{currentProfile ? familyLabel(currentProfile) : t("Model")}</small></span>
+          <span>{currentProfile?.displayName || currentProfile?.label || t("Choose a model")}<small>{currentProfile ? familyLabel(currentProfile) : t("Model")}</small></span>{/* i18n-ignore: a label and its note */}
           <ChevronRight size={18} className="phone-row-end" />
         </button>
         {(aspectOptions || []).length && !aspectLocked ? (
@@ -697,12 +698,12 @@ function CreateSheet({ view, open, onClose, canUseNegativePrompt, comfyOffline }
       ) : null}
 
       <div className="phone-control">
-        <span className="phone-control-label">{t("Steps")}{" "}<b>{steps}</b></span>
+        <span className="phone-control-label">{rich('Steps <b>{steps}</b>', { steps: String(steps) })}</span>
         <input className="phone-slider" type="range" min={stepMin} max={stepMax} step={1} value={steps} aria-label={t("Steps")} onChange={(event) => setSteps(Number(event.target.value))} />
-        <span className="phone-control-hint"><span>{t("Faster")}</span>{stepDefault ? <button type="button" className="phone-step-default" onClick={() => setSteps(stepDefault)} disabled={steps === stepDefault}>{t("Recommended")}{" "}{stepDefault}</button> : null}<span>{t("More detail")}</span></span>
+        <span className="phone-control-hint"><span>{t("Faster")}</span>{stepDefault ? <button type="button" className="phone-step-default" onClick={() => setSteps(stepDefault)} disabled={steps === stepDefault}>{t('Recommended {steps}', { steps: String(stepDefault) })}</button> : null}<span>{t("More detail")}</span></span>
       </div>
 
-      <button type="button" className="phone-link is-strong" onClick={() => setSheet('advanced')}>{t("Advanced settings")}{loraActiveCount ? t(" · {0} LoRA{1}", { "0": (loraActiveCount), "1": (loraActiveCount === 1 ? t("") : t("s")) }) : ''} <ChevronRight size={16} />
+      <button type="button" className="phone-link is-strong" onClick={() => setSheet('advanced')}>{[t('Advanced settings'), loraActiveCount ? tn(loraActiveCount, '{n} LoRA', '{n} LoRAs') : ''].filter(Boolean).join(' · ')} <ChevronRight size={16} />
       </button>
 
       <WorkflowSheet view={view} open={sheet === 'workflow'} onClose={() => setSheet('')} />
@@ -722,7 +723,7 @@ function WorkflowSheet({ view, open, onClose }: { view: Record<string, any>; ope
   const profiles = modelProfiles || [];
   const favorites = new Set(modelMenu?.favorites || []);
   const needle = query.trim().toLowerCase();
-  const matches = (profile: Profile) => !needle || `${profile.displayName || ''} ${profile.label || ''} ${familyLabel(profile)}`.toLowerCase().includes(needle);
+  const matches = (profile: Profile) => !needle || `${profile.displayName || ''} ${profile.label || ''} ${familySearchText(profile)}`.toLowerCase().includes(needle);
   const byId = new Map(profiles.map((profile) => [profile.id, profile]));
   const starred = profiles.filter((profile) => favorites.has(profile.id) && matches(profile));
   const recent = needle ? [] : (modelMenu?.recents || []).filter((id) => !favorites.has(id)).map((id) => byId.get(id)).filter((profile): profile is Profile => Boolean(profile)).slice(0, 4);
@@ -746,7 +747,7 @@ function WorkflowSheet({ view, open, onClose }: { view: Record<string, any>; ope
       {profiles.length > 8 ? (
         <label className="phone-search">
           <Search size={17} aria-hidden="true" />
-          <input className="is-framed" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("Search {0} models", { "0": (profiles.length) })} aria-label={t("Search models")} spellCheck={false} autoComplete="off" />
+          <input className="is-framed" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={tn(profiles.length, 'Search {n} model', 'Search {n} models')} aria-label={t("Search models")} spellCheck={false} autoComplete="off" />
         </label>
       ) : null}
       {!profiles.length ? <p className="phone-empty">{(view.comfyStatus?.connected) ? t("No models yet. Get one on the computer running HEISS UI.") : t("ComfyUI is offline. Models show up when it’s back.")}</p> : null}
@@ -754,7 +755,7 @@ function WorkflowSheet({ view, open, onClose }: { view: Record<string, any>; ope
       {recent.length ? <><h3 className="phone-section">{t("Recent")}</h3><div className="phone-group">{recent.map(row)}</div></> : null}
       {rest.some((profile) => !profile.id.startsWith('custom:')) ? <><h3 className="phone-section">{starred.length || recent.length ? t("All models") : ''}</h3><div className="phone-group">{rest.filter((profile) => !profile.id.startsWith('custom:')).map(row)}</div></> : null}
       {rest.some((profile) => profile.id.startsWith('custom:')) ? <><h3 className="phone-section">{t("Your workflows")}</h3><div className="phone-group">{rest.filter((profile) => profile.id.startsWith('custom:')).map(row)}</div></> : null}
-      {needle && !starred.length && !rest.length ? <p className="phone-empty">{t("Nothing matches “")}{query.trim()}”.</p> : null}
+      {needle && !starred.length && !rest.length ? <p className="phone-empty">{t('Nothing matches “{query}”.', { query: query.trim() })}</p> : null}
     </Sheet>
   );
 }
@@ -917,7 +918,7 @@ function PhoneSavedSize({ saved, active, editing, pressHandlers, onPick, onRenam
             tabIndex={editing ? 0 : -1}
             maxLength={32}
             enterKeyHint="done"
-            aria-label={t("Name of {0}", { "0": (saved.name) })}
+            aria-label={t('Name of {name}', { name: saved.name })}
             onFocus={(event) => { if (editing) event.currentTarget.select(); }}
             onChange={(event) => setDraft(event.target.value)}
             onBlur={(event) => { if (editing) keep(event.currentTarget.value); }}
@@ -930,7 +931,7 @@ function PhoneSavedSize({ saved, active, editing, pressHandlers, onPick, onRenam
         </span>
         <em aria-hidden="true">{saved.width}×{saved.height}</em>
         <span className="phone-size-remove-slot">
-          <button type="button" className="phone-size-remove" tabIndex={editing ? 0 : -1} aria-hidden={!editing || undefined} aria-label={t("Remove {0}", { "0": (saved.name) })} onClick={onRemove}><Trash2 size={18} /></button>
+          <button type="button" className="phone-size-remove" tabIndex={editing ? 0 : -1} aria-hidden={!editing || undefined} aria-label={t("Remove {name}", { name: saved.name })} onClick={onRemove}><Trash2 size={18} /></button>
         </span>
       </div>
     </motion.div>
@@ -941,6 +942,7 @@ function PhoneSavedSize({ saved, active, editing, pressHandlers, onPick, onRenam
 
 function MoreSheet({ view, open, onClose, statusText }: { view: Record<string, any>; open: boolean; onClose: () => void; statusText: string }) {
   useLanguage();
+  const language = useLanguageChoice(view.showToast);
   const { prefs, setPrefs, hidden, retryComfyStatus, comfyRetrying } = view;
   const toggle = (label: string, description: string, checked: boolean, onChange: (next: boolean) => void) => (
     <button type="button" role="switch" aria-checked={checked} className="phone-row" onClick={() => onChange(!checked)}>
@@ -960,18 +962,19 @@ function MoreSheet({ view, open, onClose, statusText }: { view: Record<string, a
         {!hidden.enabled
           ? <p className="phone-note">{t("Set up Hidden on the computer running HEISS UI, in Settings › Hidden. Then unlock it here with its password.")}</p>
           : hidden.unlocked
-            ? <button type="button" className="phone-row" onClick={() => { hidden.lock(); onClose(); }}><LockKeyhole size={20} /><span>{t("Lock Hidden")}<small>{t("Also locks when idle")}</small></span></button>
+            ? <button type="button" className="phone-row" onClick={() => { hidden.lock(); onClose(); }}><LockKeyhole size={20} /><span>{t("Lock Hidden")}<small>{t("Also locks when idle")}</small></span></button> // i18n-ignore: a label and its note
             : <button type="button" className="phone-row" onClick={() => { onClose(); hidden.requestUnlock(null); }}><LockKeyhole size={20} /><span>{t("Unlock Hidden")}</span></button>}
       </div>
       <h3 className="phone-section">{t("Studio")}</h3>
       <div className="phone-group">
-        {toggle('Smart upscale', 'Shows an upscale arrow on finished images', prefs.smartUpscale !== false, (next) => setPrefs({ smartUpscale: next }))}
-        {toggle('Show failed generations', 'Keeps them in the gallery so you can see why', prefs.showFailedItems !== false, (next) => setPrefs({ showFailedItems: next }))}
-        {toggle('Ask before deleting', 'Also asks before stopping generations', prefs.confirmActions !== false, (next) => setPrefs({ confirmActions: next }))}
+        {toggle(t('Smart upscale'), t('Shows an upscale arrow on finished images'), prefs.smartUpscale !== false, (next) => setPrefs({ smartUpscale: next }))}{/* i18n-ignore: rows of their own */}
+        {toggle(t('Show failed generations'), t('Keeps them in the gallery so you can see why'), prefs.showFailedItems !== false, (next) => setPrefs({ showFailedItems: next }))}{/* i18n-ignore: rows of their own */}
+        {toggle(t('Ask before deleting'), t('Also asks before stopping generations'), prefs.confirmActions !== false, (next) => setPrefs({ confirmActions: next }))}
       </div>
       <div className="phone-group">
+        <PhoneSelect icon={<Languages size={20} />} label={t('Language')} value={language.value} options={language.options} onChange={language.choose} />
         <button type="button" className="phone-row" onClick={() => { onClose(); setPrefs({ fullStudioOnPhone: true }); }}>
-          <SlidersHorizontal size={20} /><span>{t("Use the full studio")}<small>{t("All controls, laid out for a larger screen")}</small></span>
+          <SlidersHorizontal size={20} /><span>{t("Use the full studio")}<small>{t("All controls, laid out for a larger screen")}</small></span>{/* i18n-ignore: a label and its note */}
         </button>
       </div>
       <p className="phone-note">{t("Models, folders, downloads and updates are managed on the computer running HEISS UI.")}</p>

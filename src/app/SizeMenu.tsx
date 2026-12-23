@@ -1,4 +1,4 @@
-import { t } from '../i18n/core.js';
+import { msg, t } from '../i18n/core.js';
 import { useLanguage } from '../i18n/react';
 import React from 'react';
 import { Check, Link2, Pencil, Trash2, Unlink2 } from 'lucide-react';
@@ -87,20 +87,23 @@ export function sizeMenuModel({ value, options, currentSize, defaultSize, tier, 
   // tip: as a tag it would change width with every step of a drag, under a button held at its width.
   const mpTag = !custom && targetArea > 0 ? "MP" : "";
   const badge = tier === "2k" ? "2K" : custom ? "C" : mpTag;
-  const what = `${label}, ${shown.width} × ${shown.height}${tier === "2k" ? ", 2K" : custom ? ", custom size" : mpTag ? `, ${formatMp(targetArea / MEGAPIXEL)} megapixels` : ""}`;
+  const dimensions = `${shown.width} × ${shown.height}`;
+  const what = custom ? t("{shape}, {size}, custom size", { shape: label, size: dimensions })
+    : mpTag && tier !== "2k" ? t("{shape}, {size}, {megapixels} megapixels", { shape: label, size: dimensions, megapixels: formatMp(targetArea / MEGAPIXEL) })
+    : `${label}, ${dimensions}${tier === "2k" ? ", 2K" : ""}`;
   /** The preview's caption for a row, or for the size chosen: "Name · ratio" where the name isn't the ratio itself. */
   const captionFor = (row: SizeRow | null) => row
     ? (row.small ? `${row.label} · ${row.small}` : row.label)
     : custom ? `${savedMatch ? savedMatch.name : t('Custom')} · ${ratio}` : isDefault ? `${t('Default')} · ${defaultOption?.label || ratio}` : label;
   const note = !modelNative ? ""
-    : (tier === "2k" || targetArea > 0) && plan.capped ? `This model goes up to ${plan.maxSide} px a side.`
-    : tier === "2k" && plan.untested ? "This model isn’t known for 2K. Some pictures may repeat or warp."
-    : targetArea > 0 && plan.untested ? "This model isn’t known for sizes this large. Some pictures may repeat or warp."
+    : (tier === "2k" || targetArea > 0) && plan.capped ? t("This model goes up to {size} px a side.", { size: String(plan.maxSide) })
+    : tier === "2k" && plan.untested ? t("This model isn’t known for 2K. Some pictures may repeat or warp.")
+    : targetArea > 0 && plan.untested ? t("This model isn’t known for sizes this large. Some pictures may repeat or warp.")
     : "";
   return { custom, picked, shown, rows, savedMatch, ownSize, isActive, savedRow, label, badge, what, captionFor, note };
 }
 
-const tierLabels: Record<SizeTier, string> = { none: "Default", "2k": "2K", custom: "Custom" };
+const tierLabels: Record<SizeTier, string> = { none: msg("Default"), "2k": "2K", custom: msg("Custom") };
 
 /**
  * The frame on its own window beside the menu. The window is the stage: the
@@ -118,7 +121,6 @@ export function SizePreview({ size, label, sub, accent = false, shown = true, in
   inset?: number;
   className?: string;
 }) {
-  useLanguage();
   const ref = React.useRef<HTMLDivElement | null>(null);
   const [stage, setStage] = React.useState({ width: 0, height: 0 });
   React.useLayoutEffect(() => {
@@ -265,17 +267,16 @@ function SizeField({ axis, value, limits, onStart, onChange }: {
     onScrub: (steps) => { const next = snap(from.current + steps * step); if (next !== value) onChange(next); }
   });
 
-  const label = axis === "W" ? "Width" : "Height";
   return (
     // Not a <label>: a label's click would focus the field at the end of every drag.
     <div className={cn("size-field", dragging && "is-dragging")} onClick={(event) => { if (event.target === event.currentTarget) input.current?.focus(); }}>
-      <Tip content={t("Drag to change the {0}", { "0": (label.toLowerCase()) })}>
-        <span className="size-field-key" {...handlers} aria-hidden="true">{axis}</span>
+      <Tip content={axis === "W" ? t("Drag to change the width") : t("Drag to change the height")}>
+        <span className="size-field-key" {...handlers} aria-hidden="true">{axis === "W" ? t("W##width") : t("H##height")}</span>
       </Tip>
       <input
         ref={input}
         inputMode="numeric"
-        aria-label={t("{0} in pixels", { "0": (label) })}
+        aria-label={axis === "W" ? t("Width in pixels") : t("Height in pixels")}
         value={draft}
         onFocus={(event) => { setEditing(true); onStart(); event.currentTarget.select(); }}
         onBlur={() => { setEditing(false); commit(); }}
@@ -376,7 +377,7 @@ export function MegapixelField({ current, control, custom }: {
           }}
         />
         <Tip content={t("Drag to change the megapixels")}>
-          <span className="size-field-key" {...handlers} aria-hidden="true">{t("MP")}</span>
+          <span className="size-field-key" {...handlers} aria-hidden="true">MP</span>
         </Tip>
       </div>
     </div>
@@ -431,11 +432,11 @@ export function LinkedSizeFields({ size, limits, onChange, onSave, saved = false
         <SizeField axis="H" value={size.height} limits={limits.height} onStart={begin} onChange={setHeight} />
       </div>
       <div className="size-custom-note">
-        <span>{megapixels(size)} · {ratioName(size.width, size.height)}{atLimit ? <span className="is-limit">{t("· up to")}{" "}{Math.min(maxW, maxH)}{t("px")}</span> : null}</span>
+        <span>{megapixels(size)} · {ratioName(size.width, size.height)}{atLimit ? <span className="is-limit"> · {t("up to {size} px", { size: String(Math.min(maxW, maxH)) })}</span> : null}</span>
         {onSave ? (
           <button type="button" className={cn("size-save", saved && "is-saved")} disabled={saved} onClick={onSave}>
             {/* Keyed, so the word changes with a small lift rather than a jump. */}
-            <span key={saved ? "saved" : "save"}>{saved ? <><Check size={12} strokeWidth={2.6} />{t("Saved")}</> : t("Save size")}</span>
+            <span key={saved ? "saved" : "save"}>{saved ? <><Check size={12} strokeWidth={2.6} /> {t("Saved")}</> : t("Save size")}</span>
           </button>
         ) : null}
       </div>
@@ -515,8 +516,8 @@ export function SavedSizeRow({ saved, active, onPick, onRename, onRemove, onPrev
         )}
         {renaming ? null : (
           <span className="size-saved-actions">
-            <Tip content={t("Rename")}><button type="button" aria-label={t("Rename {0}", { "0": (saved.name) })} onClick={() => { setDraft(saved.name); setRenaming(true); }}><Pencil size={13} /></button></Tip>
-            <Tip content={t("Remove")}><button type="button" className="is-remove" aria-label={t("Remove {0}", { "0": (saved.name) })} onClick={onRemove}><Trash2 size={13} /></button></Tip>
+            <Tip content={t("Rename")}><button type="button" aria-label={t("Rename {name}", { name: saved.name })} onClick={() => { setDraft(saved.name); setRenaming(true); }}><Pencil size={13} /></button></Tip>
+            <Tip content={t("Remove")}><button type="button" className="is-remove" aria-label={t("Remove {name}", { name: saved.name })} onClick={onRemove}><Trash2 size={13} /></button></Tip>
           </span>
         )}
       </div>

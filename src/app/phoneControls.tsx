@@ -42,7 +42,6 @@ export function PhoneSlider({ label, value, min, max, step = 1, onChange, format
   hint?: React.ReactNode;
   className?: string;
 }) {
-  useLanguage();
   return (
     <div className={cn('phone-control', className)}>
       <span className="phone-control-label">{label} <b>{format ? format(value) : value}</b></span>
@@ -85,7 +84,6 @@ const switchHaptics = typeof window !== 'undefined'
  * twice. A label has no touch handling of its own, so scrolling still works.
  */
 export function HapticTarget() {
-  useLanguage();
   if (!switchHaptics) return null;
   return (
     <label className="haptic-target" aria-hidden="true">

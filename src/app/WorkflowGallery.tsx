@@ -1,5 +1,5 @@
-import { t } from '../i18n/core.js';
-import { useLanguage } from '../i18n/react';
+import { fromServer, locale, msg, t, tn } from '../i18n/core.js';
+import { rich, useLanguage } from '../i18n/react';
 import React, { useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Bot, Check, ClipboardPaste, FileJson, Heart, Minus, RefreshCw, Search, ShieldAlert, Trash2, Upload, Wand2, X } from 'lucide-react';
 import { Modal } from './Modal';
@@ -39,7 +39,7 @@ function timeLabel(value = "") {
   if (!value) return "";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleDateString([], { month: "short", day: "numeric" });
+  return date.toLocaleDateString(locale(), { month: "short", day: "numeric" });
 }
 
 function selectedNodeValue(mapping?: { node: string; input: string }) {
@@ -71,14 +71,16 @@ function ImportFit({ item }: { item: ImportDraft }) {
   const notes: React.ReactNode[] = [];
   const guessedPrompt = guessed.filter((key) => key === "prompt" || key === "negative");
   if (guessedPrompt.length) notes.push(guessedPrompt.length === 2
-    ? "Prompt and negative were picked by node order. Check they’re the right way round."
-    : `The ${guessedPrompt[0] === "prompt" ? "prompt" : "negative"} was picked by node order. Check it’s the right one.`);
-  if (encoders.length > 2) notes.push(`${encoders.length} prompt nodes. Only the connected ones get your text; the others keep their saved text.`);
-  if (samplers.length > 1 && samplerNode) notes.push(`${samplers.length} samplers. Only ${nodeName(nodes, samplerNode)} follows seed, steps and CFG; the others keep their saved values.`);
-  if (loraStack?.node) notes.push(`LoRA picker connected to ${nodeName(nodes, loraStack.node)}.`);
-  else if (rgthree) notes.push(`${rgthree.classType} found, but not connected to the LoRA picker. An AI agent can connect it (see below).`);
-  else if (loraLoaders.length) notes.push("The LoRA picker only works with rgthree LoRA loaders. This workflow’s LoRAs stay as saved.");
-  else notes.push("No LoRA picker. It needs an rgthree Power Lora Loader or Lora Loader Stack in the workflow.");
+    ? t("Prompt and negative were picked by node order. Check they’re the right way round.")
+    : guessedPrompt[0] === "prompt"
+      ? t("The prompt was picked by node order. Check it’s the right one.")
+      : t("The negative was picked by node order. Check it’s the right one."));
+  if (encoders.length > 2) notes.push(tn(encoders.length, "{n} prompt nodes. Only the connected ones get your text; the others keep their saved text.", "{n} prompt nodes. Only the connected ones get your text; the others keep their saved text."));
+  if (samplers.length > 1 && samplerNode) notes.push(tn(samplers.length, "{n} samplers. Only {node} follows seed, steps and CFG; the others keep their saved values.", "{n} samplers. Only {node} follows seed, steps and CFG; the others keep their saved values.", { node: nodeName(nodes, samplerNode) }));
+  if (loraStack?.node) notes.push(t("LoRA picker connected to {node}.", { node: nodeName(nodes, loraStack.node) }));
+  else if (rgthree) notes.push(t("{node} found, but not connected to the LoRA picker. An AI agent can connect it (see below).", { node: rgthree.classType }));
+  else if (loraLoaders.length) notes.push(t("The LoRA picker only works with rgthree LoRA loaders. This workflow’s LoRAs stay as saved."));
+  else notes.push(t("No LoRA picker. It needs an rgthree Power Lora Loader or Lora Loader Stack in the workflow."));
 
   return (
     <section className="wf-fit" aria-label={t("Connected controls")}>
@@ -91,7 +93,7 @@ function ImportFit({ item }: { item: ImportDraft }) {
                 <li key={control.key}>
                   <Check size={12} aria-hidden="true" />
                   <strong>{t(control.label)}</strong>
-                  <span>{nodeName(nodes, controls[control.key].node)}{guessed.includes(control.key) ? t(" · guessed") : ""}</span>
+                  <span>{guessed.includes(control.key) ? t("{node} · guessed", { node: nodeName(nodes, controls[control.key].node) }) : nodeName(nodes, controls[control.key].node)}</span>
                 </li>
               ))}
             </ul>
@@ -114,6 +116,23 @@ function ImportFit({ item }: { item: ImportDraft }) {
   );
 }
 
+/** One node and what it can do. The server says why in English, mid-sentence; its kind picks the whole sentence here. */
+function riskLine(risk: WorkflowRisk) {
+  const node = risk.title || risk.classType;
+  const detail = risk.detail === "its code is in the workflow" ? t("its code is in the workflow") : risk.detail;
+  switch (risk.kind) {
+    case "code": return detail
+      ? rich("<code>{node}</code> runs code on this computer <span>({detail})</span>.", { node, detail })
+      : rich("<code>{node}</code> runs code on this computer.", { node });
+    case "files": return detail
+      ? rich("<code>{node}</code> reads or writes files outside ComfyUI’s own folders <span>({detail})</span>.", { node, detail })
+      : rich("<code>{node}</code> reads or writes files outside ComfyUI’s own folders.", { node });
+    default: return detail
+      ? rich("<code>{node}</code> reaches the internet <span>({detail})</span>.", { node, detail })
+      : rich("<code>{node}</code> reaches the internet.", { node });
+  }
+}
+
 /**
  * Nodes in an imported workflow that do more than make images: they run code,
  * read or write files outside ComfyUI's folders, or go online. Said plainly,
@@ -126,9 +145,7 @@ function ImportRisks({ risks }: { risks: WorkflowRisk[] }) {
       <strong><ShieldAlert size={14} aria-hidden="true" />{t("This workflow can do more than make images")}</strong>
       <ul>
         {risks.map((risk) => (
-          <li key={risk.node}>
-            <code>{risk.title || risk.classType}</code> {risk.reason}{risk.detail ? <span> ({risk.detail})</span> : null}.
-          </li>
+          <li key={risk.node}>{riskLine(risk)}</li>
         ))}
       </ul>
       <p>{t("Its nodes run with the same access to this computer as ComfyUI. Import it only if you trust the source.")}</p>
@@ -154,7 +171,6 @@ function AgentGuide({ onCopy, copied, forWorkflow }: { onCopy: () => void; copie
 }
 
 function WorkflowThumbnail({ src }: { src?: string }) {
-  useLanguage();
   const [failed, setFailed] = useState(false);
   return src && !failed
     ? <img src={src} alt="" loading="lazy" draggable={false} onError={() => setFailed(true)} />
@@ -286,7 +302,7 @@ export function WorkflowGallery({ view }: { view: any }) {
 
   const deleteWorkflow = async (workflow: WorkflowSummary) => {
     if (!workflow.deleteId) return;
-    if (!await confirmAction({ title: t("Delete {0}?", { "0": (workflow.name) }), description: t("To get it back, import its JSON again."), action: t("Delete"), destructive: true })) return;
+    if (!await confirmAction({ title: t("Delete {name}?", { name: workflow.name }), description: t("To get it back, import its JSON again."), action: t("Delete"), destructive: true })) return;
     setBusy(true);
     try {
       await apiJson(`/api/workflows/${encodeURIComponent(workflow.deleteId)}`, { method: "DELETE" });
@@ -303,7 +319,7 @@ export function WorkflowGallery({ view }: { view: any }) {
       refreshModels(false);
       refreshWorkflows();
     } catch (error) {
-      showToast(error instanceof Error ? error.message : "Couldn’t delete the workflow", "error");
+      showToast(error instanceof Error ? fromServer(error.message) : t("Couldn’t delete the workflow"), "error");
     } finally {
       setBusy(false);
     }
@@ -328,7 +344,7 @@ export function WorkflowGallery({ view }: { view: any }) {
       setImportOpen(true);
       setImportStep("review");
     } catch (error) {
-      showToast(error instanceof Error ? error.message : "Couldn’t read the workflow", "error");
+      showToast(error instanceof Error ? fromServer(error.message) : t("Couldn’t read the workflow"), "error");
     } finally {
       setBusy(false);
     }
@@ -342,7 +358,7 @@ export function WorkflowGallery({ view }: { view: any }) {
       setPasteJson("");
       setImportStep("review");
     } catch (error) {
-      showToast(error instanceof Error ? error.message : "That isn’t valid workflow JSON", "error");
+      showToast(error instanceof Error ? fromServer(error.message) : t("That isn’t valid workflow JSON"), "error");
     } finally {
       setBusy(false);
     }
@@ -363,9 +379,9 @@ export function WorkflowGallery({ view }: { view: any }) {
       setImportOpen(false);
       refreshModels(false);
       refreshWorkflows();
-      showToast(count === 1 ? "Workflow imported" : `${count} workflows imported`, "success");
+      showToast(tn(count, "Workflow imported", "{n} workflows imported"), "success");
     } catch (error) {
-      showToast(error instanceof Error ? error.message : "Couldn’t import the workflow", "error");
+      showToast(error instanceof Error ? fromServer(error.message) : t("Couldn’t import the workflow"), "error");
     } finally {
       setBusy(false);
     }
@@ -386,7 +402,7 @@ export function WorkflowGallery({ view }: { view: any }) {
         const guessed = (item.metadata.guessed || []).filter((entry) => entry !== key);
         const mediaInputs = key === "startImage"
           ? node && input
-            ? [{ ...(item.metadata.mediaInputs?.[0] || { id: "reference", kind: "image" as const, label: t("Reference image"), required: false, min: 0, max: 1 }), control: { node, input } }, ...(item.metadata.mediaInputs || []).slice(1)]
+            ? [{ ...(item.metadata.mediaInputs?.[0] || { id: "reference", kind: "image" as const, label: msg("Reference image"), required: false, min: 0, max: 1 }), control: { node, input } }, ...(item.metadata.mediaInputs || []).slice(1)]
             : []
           : item.metadata.mediaInputs;
         return { ...item.metadata, controls, guessed, mediaInputs };
@@ -422,7 +438,7 @@ export function WorkflowGallery({ view }: { view: any }) {
           <Segmented label={t("Kind")} value={kind} onChange={(next) => { setKind(next); setFilter("all"); }} options={[{ value: "image", label: t("Image") }, { value: "video", label: <>{t("Video")}<BetaTag /></> }]} />
         </div>
         <div ref={filtersWheelRef} className="wf-filters" role="radiogroup" aria-label={t("Filter workflows")}>
-          {([["all", `All ${ofKind.length}`], ["favorites", "Favorites"], ...(attentionCount ? [["attention", `Needs attention ${attentionCount}`]] : [])] as Array<[Filter, string]>).map(([value, label]) => (
+          {([["all", t("All {count}", { count: ofKind.length })], ["favorites", t("Favorites")], ...(attentionCount ? [["attention", t("Needs attention {count}", { count: attentionCount })]] : [])] as Array<[Filter, string]>).map(([value, label]) => (
             <button key={value} type="button" role="radio" aria-checked={filter === value} className={cn(filter === value && "active")} onClick={() => setFilter(value)}>{label}</button>
           ))}
         </div>
@@ -451,7 +467,7 @@ export function WorkflowGallery({ view }: { view: any }) {
         ) : (
           <div className="wf-empty">
             <Search size={20} />
-            <h3>{query ? t("Nothing matches") : filter === "favorites" ? t("No favorites yet") : t("No {0} workflows yet", { "0": (kind) })}</h3>
+            <h3>{query ? t("Nothing matches") : filter === "favorites" ? t("No favorites yet") : kind === "video" ? t("No video workflows yet") : t("No image workflows yet")}</h3>
             <p>{query ? t("Try another name or clear the search.") : filter === "favorites" ? t("Tap the heart on a workflow to add it here.") : t("Import a ComfyUI workflow.")}</p>
             {query ? <button className="btn" onClick={() => setQuery("")}>{t("Clear search")}</button> : filter === "favorites" ? <button className="btn" onClick={() => setFilter("all")}>{t("Show all")}</button> : thisComputer ? <button className="btn is-primary" onClick={openImport}><Upload size={14} />{t("Import workflow")}</button> : null}
           </div>
@@ -465,11 +481,11 @@ export function WorkflowGallery({ view }: { view: any }) {
             <div className="wf-detail-thumb"><WorkflowThumbnail key={selected.thumbnail} src={selected.thumbnail} /></div>
             <div className="wf-detail-head">
               <h3>{selected.name}</h3>
-              <button type="button" className={cn("wf-heart", selected.favorite && "active")} aria-pressed={Boolean(selected.favorite)} aria-label={selected.favorite ? t("Remove from favorites") : t("Add to favorites")} disabled={busy} onClick={() => updateFavorites(selected.id).catch((error) => showToast(error instanceof Error ? error.message : "Couldn’t update favorites", "error"))}>
+              <button type="button" className={cn("wf-heart", selected.favorite && "active")} aria-pressed={Boolean(selected.favorite)} aria-label={selected.favorite ? t("Remove from favorites") : t("Add to favorites")} disabled={busy} onClick={() => updateFavorites(selected.id).catch((error) => showToast(error instanceof Error ? fromServer(error.message) : t("Couldn’t update favorites"), "error"))}>
                 <Heart size={16} fill={selected.favorite ? "currentColor" : "none"} />
               </button>
             </div>
-            {selected.description ? <p className="wf-detail-desc">{selected.description}</p> : null}
+            {selected.description ? <p className="wf-detail-desc">{fromServer(selected.description)}</p> : null}
 
             <div className={cn("wf-health", `is-${selectedStatus.state}`)}>
               <StatusBadge validation={selected.validation} />
@@ -484,7 +500,7 @@ export function WorkflowGallery({ view }: { view: any }) {
                   <button className="btn is-ghost" onClick={() => copyMissing(selected.validation.missingNodes || [])}><CopyIcon copied={Boolean(nodesCopy.copied)} size={13} /> {nodesCopy.copied ? t("Copied") : t("Copy names")}</button>
                 </div>
               ) : null}
-              {[...(selectedProfile?.missing?.length ? [] : selected.validation.issues.filter((issue) => !(selected.validation.missingNodes?.length && issue.startsWith("Missing node class:")) && !(settingUp && missingFileIssue.test(issue)))), ...(selected.validation.warnings || [])].map((issue) => <p className="wf-issue" key={issue}>{issue}</p>)}
+              {[...(selectedProfile?.missing?.length ? [] : selected.validation.issues.filter((issue) => !(selected.validation.missingNodes?.length && issue.startsWith("Missing node class:")) && !(settingUp && missingFileIssue.test(issue)))), ...(selected.validation.warnings || [])].map((issue) => <p className="wf-issue" key={issue}>{fromServer(issue)}</p>)}
               {selected.validation.missingNodes?.length ? <ComfyRestart compact className="wf-restart" onBack={checkAgain} /> : null}
               {selectedStatus.state !== "ready" && !settingUp ? <button className="btn is-ghost" onClick={checkAgain} disabled={checking}><RefreshCw size={13} className={cn(checking && "spin")} />{t("Check again")}</button> : null}
             </div>
@@ -500,8 +516,8 @@ export function WorkflowGallery({ view }: { view: any }) {
               <dt>{t("Source")}</dt><dd>{selected.source === "builtin" ? t("Built in") : t("Imported")}</dd>
               <dt>{t("Family")}</dt><dd>{selected.familyName || selected.family || t("Unknown")}</dd>
               <dt>{t("Last used")}</dt><dd>{timeLabel(selected.lastUsedAt) || t("Never")}</dd>
-              {selected.controls?.length ? <><dt>{t("Controls")}</dt><dd>{selected.controls.map(controlLabel).join(", ")}</dd></> : null}
-              {selected.mediaInputs?.length ? <><dt>{t("Inputs")}</dt><dd>{selected.mediaInputs.map((input) => input.label || "Reference image").join(", ")}</dd></> : null}
+              {selected.controls?.length ? <><dt>{t("Controls")}</dt><dd>{selected.controls.map((key) => t(controlLabel(key))).join(", ")}</dd></> : null}
+              {selected.mediaInputs?.length ? <><dt>{t("Inputs")}</dt><dd>{selected.mediaInputs.map((input) => fromServer(input.label) || t("Reference image")).join(", ")}</dd></> : null}
             </dl>
           </>
         ) : (
@@ -517,7 +533,7 @@ export function WorkflowGallery({ view }: { view: any }) {
         size="form"
         busy={busy}
         className="wf-import"
-        title={<>{importStep === "choose" ? t("Import workflows") : t("Review {0} workflow{1}", { "0": (imports.length), "1": (imports.length === 1 ? t("") : t("s")) })}</>}
+        title={importStep === "choose" ? t("Import workflows") : tn(imports.length, "Review {n} workflow", "Review {n} workflows")}
         description={importStep === "choose"
           ? t("Workflows run as saved, except for the inputs connected to the studio. ComfyUI’s Export (API) JSON works best; the visual format works too.")
           : t("Check what follows the studio. Everything else keeps the workflow’s saved values.")}
@@ -529,7 +545,7 @@ export function WorkflowGallery({ view }: { view: any }) {
         ) : (
           <>
             <button className="btn" disabled={busy} onClick={() => setImportStep("choose")}><ArrowLeft size={14} />{t("Add more")}</button>
-            <button className="btn is-primary" onClick={saveImports} disabled={busy || !imports.length}>{busy ? t("Importing…") : t("Import {0}", { "0": (imports.length === 1 ? t("workflow") : `${imports.length} workflows`) })}</button>
+            <button className="btn is-primary" onClick={saveImports} disabled={busy || !imports.length}>{busy ? t("Importing…") : tn(imports.length, "Import workflow", "Import {n} workflows")}</button>
           </>
         )}
       >
@@ -557,7 +573,7 @@ export function WorkflowGallery({ view }: { view: any }) {
                     <span className={cn("wf-status", `is-${status.state}`)}><i aria-hidden="true" />{status.label}</span>
                     <button type="button" className="modal-close" aria-label={t("Remove from import")} onClick={() => setImports((current) => current.filter((_, i) => i !== index))}><X size={14} /></button>
                   </div>
-                  {status.state === "missing-nodes" ? <p className="wf-issue">{t("Imports, but won’t run until ComfyUI has these nodes:")}{" "}{item.preview.validation.missingNodes?.join(", ")}</p> : null}
+                  {status.state === "missing-nodes" ? <p className="wf-issue">{t("Imports, but won’t run until ComfyUI has these nodes: {nodes}", { nodes: item.preview.validation.missingNodes?.join(", ") })}</p> : null}
                   {item.preview.risks?.length ? <ImportRisks risks={item.preview.risks} /> : null}
                   <Field label={t("Name")}><input className="modal-input" value={item.metadata.name} onChange={(event) => updateImport(index, { name: event.target.value })} /></Field>
                   <div className="wf-review-row">
@@ -569,7 +585,7 @@ export function WorkflowGallery({ view }: { view: any }) {
                     <summary>{t("Change connections")}</summary>
                     <div className="wf-map-grid">
                       {workflowControls.filter((control) => control.editable).map(({ key, label }) => (
-                        <Field key={key} label={label}>
+                        <Field key={key} label={t(label)}>
                           <Select
                             value={selectedNodeValue(item.metadata.controls[key])}
                             onChange={(value) => updateImportControl(index, key, value === "__none" ? "" : value)}

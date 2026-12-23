@@ -1,4 +1,4 @@
-import { t } from '../i18n/core.js';
+import { msg, t } from '../i18n/core.js';
 import { useLanguage } from '../i18n/react';
 import React from 'react';
 import { ExternalLink, Plug } from 'lucide-react';
@@ -17,23 +17,23 @@ type System = 'windows' | 'mac' | 'linux';
 const routes: Record<System, { name: string; what: string; links: Array<{ label: string; href: string }> }> = {
   windows: {
     name: 'Windows',
-    what: 'ComfyUI Desktop installs everything in one go and runs on NVIDIA graphics cards. For an AMD card, or to keep everything in one folder, use the portable version.',
+    what: msg('ComfyUI Desktop installs everything in one go and runs on NVIDIA graphics cards. For an AMD card, or to keep everything in one folder, use the portable version.'),
     links: [
       { label: 'ComfyUI Desktop', href: 'https://www.comfy.org/download' },
-      { label: 'Portable version', href: 'https://docs.comfy.org/installation/comfyui_portable_windows' }
+      { label: msg('Portable version'), href: 'https://docs.comfy.org/installation/comfyui_portable_windows' }
     ]
   },
   mac: {
     name: 'Mac',
-    what: 'ComfyUI Desktop, for Macs with Apple Silicon (M1 or later) on macOS 13 or newer.',
+    what: msg('ComfyUI Desktop, for Macs with Apple Silicon (M1 or later) on macOS 13 or newer.'),
     links: [{ label: 'ComfyUI Desktop', href: 'https://www.comfy.org/download' }]
   },
   linux: {
     name: 'Linux',
-    what: 'Follow the ComfyUI install guide for NVIDIA or AMD (ROCm) cards.',
+    what: msg('Follow the ComfyUI install guide for NVIDIA or AMD (ROCm) cards.'),
     links: [
-      { label: 'Install guide', href: 'https://docs.comfy.org/installation/manual_install' },
-      { label: 'ComfyUI on GitHub', href: 'https://github.com/comfyanonymous/ComfyUI' }
+      { label: msg('Install guide'), href: 'https://docs.comfy.org/installation/manual_install' },
+      { label: msg('ComfyUI on GitHub'), href: 'https://github.com/comfyanonymous/ComfyUI' }
     ]
   }
 };
@@ -50,9 +50,13 @@ function thisSystem(hardware: Hardware | null): System {
 /** What this computer has, when HEISS UI can tell without ComfyUI. */
 function thisComputerLine(hardware: Hardware | null) {
   if (!hardware?.known) return '';
-  if (hardware.unified) return `This Mac has ${formatGB(hardware.ramGB)} of memory.`;
-  if (hardware.vramGB) return `This computer has ${hardware.name ? `${/^([aeiou]|nvidia)/i.test(hardware.name) ? 'an' : 'a'} ${hardware.name} with ` : ''}${formatGB(hardware.vramGB)} of graphics memory.`;
-  return '';
+  if (hardware.unified) return t('This Mac has {memory} of memory.', { memory: formatGB(hardware.ramGB) });
+  if (!hardware.vramGB) return '';
+  const memory = formatGB(hardware.vramGB);
+  if (!hardware.name) return t('This computer has {memory} of graphics memory.', { memory });
+  return /^([aeiou]|nvidia)/i.test(hardware.name)
+    ? t('This computer has an {card} with {memory} of graphics memory.', { card: hardware.name, memory })
+    : t('This computer has a {card} with {memory} of graphics memory.', { card: hardware.name, memory });
 }
 
 export function NoComfySheet({ open, onOpenChange, onChangeAddress }: { open: boolean; onOpenChange: (open: boolean) => void; onChangeAddress?: () => void }) {
@@ -79,7 +83,7 @@ export function NoComfySheet({ open, onOpenChange, onChangeAddress }: { open: bo
                 <strong>{route.name}</strong>
                 {system === here ? <span className="no-comfy-here">{t("This computer")}</span> : null}
               </div>
-              <p>{route.what}</p>
+              <p>{t(route.what)}</p>
               <div className="no-comfy-links">
                 {route.links.map((link) => (
                   <a key={link.href} className={cn('btn', system === here && link === route.links[0] ? 'is-primary' : '')} href={link.href} target="_blank" rel="noreferrer">{t(link.label)} <ExternalLink size={12} /></a>

@@ -1,4 +1,4 @@
-import { t } from '../i18n/core.js';
+import { fromServer, t } from '../i18n/core.js';
 import { useLanguage } from '../i18n/react';
 import React from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -21,7 +21,7 @@ const numberVariants = {
 export function progressReading(progress?: Progress | null) {
   if (progress?.phase && !progress.steps) {
     const percent = progress.max > 1 ? Math.min(100, Math.round((progress.value / progress.max) * 100)) : null;
-    return { kind: 'phase' as const, label: progress.phase, percent };
+    return { kind: 'phase' as const, label: progress.reconnecting ? t('Reconnecting…') : fromServer(progress.phase), percent };
   }
   if (progress?.max) return { kind: 'steps' as const, value: progress.value, max: progress.max, ratio: Math.min(1, Math.max(0, progress.value / progress.max)) };
   return { kind: 'queued' as const };
@@ -30,7 +30,7 @@ export function progressReading(progress?: Progress | null) {
 /** One short line for status text: "Step 3/20", "Encoding image 40%", "Queued". */
 export function progressLine(progress?: Progress | null) {
   const reading = progressReading(progress);
-  if (reading.kind === 'steps') return `Step ${reading.value} of ${reading.max}`;
+  if (reading.kind === 'steps') return t('Step {step} of {total}', { step: reading.value, total: reading.max });
   if (reading.kind === 'phase') return reading.percent !== null ? `${reading.label} ${reading.percent}%` : reading.label;
   return '';
 }
@@ -41,14 +41,14 @@ export function progressLine(progress?: Progress | null) {
  * rather than a countdown stuck at zero.
  */
 export function formatLeft(ms: number) {
-  if (ms <= 1500) return 'Almost done';
+  if (ms <= 1500) return t('Almost done');
   const seconds = ms / 1000;
-  if (seconds < 20) return `${Math.ceil(seconds)} s left`;
-  if (seconds < 60) return `About ${Math.max(20, Math.round(seconds / 5) * 5)} s left`;
+  if (seconds < 20) return t('{seconds} s left', { seconds: Math.ceil(seconds) });
+  if (seconds < 60) return t('About {seconds} s left', { seconds: Math.max(20, Math.round(seconds / 5) * 5) });
   const minutes = Math.round(seconds / 60);
-  if (minutes < 60) return `About ${Math.max(1, minutes)} min left`;
+  if (minutes < 60) return t('About {minutes} min left', { minutes: Math.max(1, minutes) });
   const hours = Math.floor(minutes / 60);
-  return `About ${hours} h ${minutes % 60} min left`;
+  return t('About {hours} h {minutes} min left', { hours, minutes: minutes % 60 });
 }
 
 /**

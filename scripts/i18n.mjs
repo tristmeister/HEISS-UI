@@ -11,7 +11,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseAst } from 'rolldown/parseAst';
+import { parseAst } from 'vite';
 
 export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const localesDir = path.join(root, 'src/i18n/locales');
@@ -106,18 +106,30 @@ export function interfaceMessages() {
 const serverFields = new Set(['error', 'message', 'title', 'summary', 'hint', 'detail', 'appleDetail', 'reason', 'note', 'description', 'label', 'text', 'action', 'warning', 'why', 'help', 'step', 'phase', 'blurb', 'tagline', 'requirement', 'fix', 'about']);
 const isSentence = (text) => /\p{L}{2}/u.test(text) && (/^[\p{Lu}\d{“][^]*\s/u.test(text) && !/^[A-Z_\d]+$/.test(text)) && !/^(https?:|[\w.-]+\/[\w.-]+$)|\.(safetensors|gguf|py|js|json|pt|bin)$|[{}<>;]{2}|\n/.test(text);
 
+/** Sentences anywhere else in the server count too, except where they go to the terminal, a file or a model. */
+const notShown = /^(banner|launch|listen|crash-log|crash-log-install|exit-record|data-snapshot|release-swap|env|civitai|prompt-upsamplers|hidden-traces|sharp-loader|kdf|png-text|metadata-strip)\.js$/;
+const isLooseSentence = (text) => /^\p{Lu}[\p{Ll}’']+(?: [\p{Ll}{]|…$)/u.test(text) && !/^(You are|Content|Mozilla)/.test(text);
+
 export function serverMessages() {
   const found = new Map();
-  const add = (node, file) => {
+  const add = (node, file, loose = false) => {
     for (const message of strings(node)) {
-      if (!isSentence(message) || !/(^|\s)\p{Ll}{2,}/u.test(message.replace(/\{\d+\}/g, ''))) continue; // "Krea 2 Raw" is a name
+      if (!(isSentence(message) || (loose && isLooseSentence(message))) || !/(^|\s)\p{Ll}{2,}/u.test(message.replace(/\{\d+\}/g, ''))) continue; // "Krea 2 Raw" is a name
       const entry = found.get(message) || { files: new Set(), server: true };
       entry.files.add(path.relative(root, file));
       found.set(message, entry);
     }
   };
+  // What a run is doing, in a word: "Decoding", "Saving".
+  const phases = path.join(root, 'server/progress-phase.js');
+  visit(parse(phases).ast, (node) => {
+    if (node.type === 'Literal' && /^\p{Lu}\p{Ll}+(ing)$/u.test(String(node.value))) found.set(node.value, { files: new Set(['server/progress-phase.js']), server: true });
+  });
   for (const file of serverFiles()) {
+    const loose = !notShown.test(path.basename(file));
     visit(parse(file).ast, (node) => {
+      if (node.type === 'CallExpression' && (node.callee.object?.name === 'console' || /^(log|warn|test|match|replace)$/.test(calleeName(node)))) return false;
+      if (loose && (node.type === 'TemplateLiteral' || (node.type === 'Literal' && typeof node.value === 'string')) && strings(node).some(isLooseSentence)) add(node, file, true);
       if (node.type === 'NewExpression' && /Error$/.test(node.callee.name || '')) add(node.arguments[0], file);
       else if (node.type === 'CallExpression' && /^(fail|refuse|reject|problem|userError)$/.test(calleeName(node))) node.arguments.forEach((argument) => add(argument, file));
       else if (node.type === 'Property' && serverFields.has(node.key?.name ?? node.key?.value)) add(node.value, file);
@@ -244,6 +256,9 @@ export function sourceProblems(files = sourceFiles()) {
         const holdsValue = (child) => (child.type === 'JSXExpressionContainer' && !/^\{[^]*(<\w|\bicon\b)[^]*\}$/.test(code.slice(child.start, child.end)) && child.expression.type !== 'LogicalExpression') || (child.type === 'JSXElement' && inlineTags.has(child.openingElement.name.name) && child.children.length > 0);
         children.forEach((child, index) => {
           const next = children[index + 1];
+          const joint = next && code.slice(child.start, next.end);
+          // "3 of 8 · FLUX" and two whole sentences in a row aren't one sentence in pieces.
+          if (joint && (/['`>]\s*·\s|·\s*\$\{/.test(joint) || /[.!?]["'`)]*\)\}(\{" "\}|\s)*$/.test(code.slice(child.start, next.start)))) return;
           if (next && ((holdsText(child) && holdsValue(next)) || (holdsValue(child) && holdsText(next)))) report(child, 'sentence in pieces', code.slice(child.start, next.end));
         });
       }

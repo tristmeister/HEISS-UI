@@ -104,7 +104,7 @@ export function useViewerControls(view: any) {
     if (setStartImageId) setStartImageId(item.startImageId || item.referenceImage || "");
     setStartImageName(item.referenceImageName || String(itemSettings.referenceImageName || ""));
     setCustomSize(!matchingAspects.some((option: { w: number; h: number }) => option.w === Number(item.width) && option.h === Number(item.height)));
-    const message = matchingProfile ? "Settings applied." : "Settings applied. Its model isn’t installed, so the current model stays.";
+    const message = matchingProfile ? t("Settings applied.") : t("Settings applied. Its model isn’t installed, so the current model stays.");
     toast(message, {
       duration: 8000,
       action: before ? { label: t("Undo"), onClick: () => restoreDraft(before) } : undefined

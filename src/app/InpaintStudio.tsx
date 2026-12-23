@@ -529,10 +529,11 @@ export function InpaintStudio({ anchor, asset, mask, popRef, onChange, onClose }
   if (!box) return null;
   const aspect = size ? size.height / size.width : 0.75;
   const height = `min(${Math.round(Math.max(300, box.width * aspect))}px, 70dvh)`;
+  const withKey = (label: string, key: string) => <>{label} <kbd>{key}</kbd></>;
   const tools: Array<{ id: Tool; label: string; key: string; icon: React.ReactNode }> = [
     { id: "brush", label: t("Brush"), key: "B", icon: <Brush size={16} /> },
     { id: "eraser", label: t("Eraser"), key: "E", icon: <Eraser size={16} /> },
-    { id: "hand", label: t("Move"), key: "H or hold Space", icon: <Hand size={16} /> }
+    { id: "hand", label: t("Move"), key: t("H or hold Space"), icon: <Hand size={16} /> }
   ];
 
   return createPortal(
@@ -572,17 +573,17 @@ export function InpaintStudio({ anchor, asset, mask, popRef, onChange, onClose }
 
       <div className="inpaint-pill" role="toolbar" aria-label={t("Painting tools")}>
         {tools.map((item) => (
-          <Tip key={item.id} content={<>{item.label} <kbd>{item.key}</kbd></>}>
+          <Tip key={item.id} content={withKey(item.label, item.key)}>
             <button type="button" className={cn("inpaint-tool", activeTool === item.id && "is-active")} aria-label={item.label} aria-pressed={activeTool === item.id} onClick={() => setTool(item.id)}>
               {item.icon}
             </button>
           </Tip>
         ))}
         <span className="inpaint-divider" aria-hidden="true" />
-        <Tip content={<>{t("Undo")}{" "}<kbd>⌘Z</kbd></>}>
+        <Tip content={withKey(t("Undo"), "⌘Z")}>
           <button type="button" className="inpaint-tool" aria-label={t("Undo")} disabled={!history.undo} onClick={undo}><Undo2 size={16} /></button>
         </Tip>
-        <Tip content={<>{t("Redo")}{" "}<kbd>⇧⌘Z</kbd></>}>
+        <Tip content={withKey(t("Redo"), "⇧⌘Z")}>
           <button type="button" className="inpaint-tool" aria-label={t("Redo")} disabled={!history.redo} onClick={redoStroke}><Redo2 size={16} /></button>
         </Tip>
         {/* Only there while zoomed in: at fit it takes no room and has no tooltip. */}
@@ -596,20 +597,20 @@ export function InpaintStudio({ anchor, asset, mask, popRef, onChange, onClose }
               exit={{ width: 0, opacity: 0 }}
               transition={{ type: "spring", duration: 0.32, bounce: 0 }}
             >
-              <Tip content={<>{t("Fit to view")}{" "}<kbd>0</kbd></>}>
+              <Tip content={withKey(t("Fit to view"), "0")}>
                 <button type="button" className="inpaint-zoom-reset" onClick={resetZoom}>{zoom.percent}%</button>
               </Tip>
             </motion.div>
           ) : null}
         </AnimatePresence>
         <span className="inpaint-divider" aria-hidden="true" />
-        <Tip content={<>{t("Clear the painting")}{" "}<kbd>{t("Del")}</kbd></>}>
+        <Tip content={withKey(t("Clear the painting"), "Del")}>
           <button type="button" className="inpaint-tool" aria-label={t("Clear the painting")} disabled={!history.painted} onClick={clear}><BrushCleaning size={16} /></button>
         </Tip>
       </div>
 
       {/* Done sits apart, top right, so clearing and closing are never one slip apart. */}
-      <Tip content={<>{t("Done")}{" "}<kbd>{t("Esc")}</kbd></>}>
+      <Tip content={withKey(t("Done"), "Esc")}>
         <button type="button" className="inpaint-close" aria-label={t("Done painting")} onClick={onClose}><X size={16} /></button>
       </Tip>
 

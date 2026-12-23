@@ -1,5 +1,5 @@
-import { t } from '../i18n/core.js';
-import { useLanguage } from '../i18n/react';
+import { formatList, formatNumber, fromServer, msg, t, tn } from '../i18n/core.js';
+import { rich, useLanguage } from '../i18n/react';
 import React from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { Check, FolderOpen, FolderPlus, RefreshCw } from 'lucide-react';
@@ -13,22 +13,21 @@ import { formatBytes } from './useUpscale';
 import type { ModelFolders, ModelFolderStage } from './useModelFolders';
 import type { StrayModelFolder } from './types';
 
-const kindNames: Record<string, [string, string]> = {
-  checkpoints: ['checkpoint', 'checkpoints'],
-  diffusion_models: ['diffusion model', 'diffusion models'],
-  loras: ['LoRA', 'LoRAs'],
-  vae: ['VAE', 'VAEs'],
-  text_encoders: ['text encoder', 'text encoders'],
-  controlnet: ['ControlNet', 'ControlNets'],
-  upscale_models: ['upscaler', 'upscalers'],
-  clip_vision: ['vision encoder', 'vision encoders'],
-  embeddings: ['embedding', 'embeddings'],
-  diffusers: ['diffusers model', 'diffusers models']
+const kindNames: Record<string, (count: number) => string> = {
+  checkpoints: (count) => tn(count, '{n} checkpoint', '{n} checkpoints'),
+  diffusion_models: (count) => tn(count, '{n} diffusion model', '{n} diffusion models'),
+  loras: (count) => tn(count, '{n} LoRA', '{n} LoRAs'),
+  vae: (count) => tn(count, '{n} VAE', '{n} VAEs'),
+  text_encoders: (count) => tn(count, '{n} text encoder', '{n} text encoders'),
+  controlnet: (count) => tn(count, '{n} ControlNet', '{n} ControlNets'),
+  upscale_models: (count) => tn(count, '{n} upscaler', '{n} upscalers'),
+  clip_vision: (count) => tn(count, '{n} vision encoder', '{n} vision encoders'),
+  embeddings: (count) => tn(count, '{n} embedding', '{n} embeddings'),
+  diffusers: (count) => tn(count, '{n} diffusers model', '{n} diffusers models')
 };
 
 function kindLabel(kind: string, count: number) {
-  const [one, many] = kindNames[kind] || [kind.replace(/_/g, ' '), kind.replace(/_/g, ' ')];
-  return `${count} ${count === 1 ? one : many}`;
+  return kindNames[kind]?.(count) ?? `${formatNumber(count)} ${kind.replace(/_/g, ' ')}`;
 }
 
 /** "3 LoRAs · 1 diffusion model", merging kinds that come from two folders (unet and diffusion_models). */
@@ -38,12 +37,10 @@ export function folderSummary(folder: StrayModelFolder) {
   return [...byKind].sort((a, b) => b[1] - a[1]).map(([kind, count]) => kindLabel(kind, count)).join(' · ');
 }
 
-const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
-
 const STEPS = [
-  { label: 'Find', stages: ['scanning', 'found', 'none', 'remote', 'offline'] },
-  { label: 'Add', stages: ['adding'] },
-  { label: 'Restart', stages: ['restarting', 'waiting'] }
+  { label: msg('Find'), stages: ['scanning', 'found', 'none', 'remote', 'offline'] },
+  { label: msg('Add'), stages: ['adding'] },
+  { label: msg('Restart'), stages: ['restarting', 'waiting'] }
 ] as const;
 
 function Steps({ stage }: { stage: ModelFolderStage }) {
@@ -69,12 +66,14 @@ function copyFor(stage: ModelFolderStage, folders: StrayModelFolder[], added: Mo
   switch (stage) {
     case 'scanning': return { title: t("Searching for models"), description: t("Checking your folders, other ComfyUI installs and connected drives.") };
     case 'found': return {
-      title: t("Add {0}", { "0": (plural(count, 'model')) }),
+      title: tn(count, 'Add {n} model', 'Add {n} models'),
       description: folders.length === 1
         ? folders[0].partlyRead
-          ? `ComfyUI reads ${folders[0].name}’s models folder, but not ${folders[0].kinds.length === 1 ? `its ${folders[0].kinds[0].name} subfolder` : 'these subfolders'}.`
-          : `They’re in ${folders[0].name}, which ComfyUI doesn’t read.`
-        : `They’re in ${plural(folders.length, 'folder')} ComfyUI doesn’t fully read.`
+          ? folders[0].kinds.length === 1
+            ? t('ComfyUI reads {name}’s models folder, but not its {subfolder} subfolder.', { name: folders[0].name, subfolder: folders[0].kinds[0].name })
+            : t('ComfyUI reads {name}’s models folder, but not these subfolders.', { name: folders[0].name })
+          : t('They’re in {folder}, which ComfyUI doesn’t read.', { folder: folders[0].name })
+        : tn(folders.length, 'They’re in {n} folder ComfyUI doesn’t fully read.', 'They’re in {n} folders ComfyUI doesn’t fully read.')
     };
     case 'none': return { title: t("No models found outside ComfyUI"), description: t("If models are somewhere else, choose the folder.") };
     case 'remote': return { title: t("ComfyUI runs on another computer"), description: t("Only folders on the computer running HEISS UI can be searched.") };
@@ -85,7 +84,7 @@ function copyFor(stage: ModelFolderStage, folders: StrayModelFolder[], added: Mo
     case 'restarting': return { title: t("Restarting ComfyUI"), description: t("ComfyUI reads its model folders when it starts. This takes a few seconds.") };
     case 'waiting': return { title: t("Restart ComfyUI to finish"), description: t("ComfyUI reads its model folders when it starts. Quit ComfyUI and open it again.") };
     case 'done': return {
-      title: added.count ? `${plural(added.count, 'model')} ready` : 'Folder added',
+      title: added.count ? tn(added.count, '{n} model ready', '{n} models ready') : t('Folder added'),
       description: t("New files in it show up after a rescan.")
     };
     case 'error': return saved
@@ -116,7 +115,7 @@ function FolderCard({ folder, checked, onToggle, index, selectable }: { folder: 
           <span className="mf-kinds">{folderSummary(folder)}</span>
           {examples.length ? (
             <small title={folder.kinds.flatMap((item) => item.examples).join('\n')}>
-              {examples.join(', ')}{more > 0 ? t(" and {0} more", { "0": (more) }) : ''}
+              {more > 0 ? tn(more, '{names} and {n} more', '{names} and {n} more', { names: examples.join(', ') }) : examples.join(', ')}
             </small>
           ) : null}
         </span>
@@ -142,6 +141,8 @@ export function ModelFoldersDialog({ folders: state, runningCount = 0 }: { folde
   const later = <button className="btn is-ghost" onClick={state.close}>{t("Not now")}</button>;
   const choose = <button className="btn" onClick={state.pick}><FolderOpen size={14} />{t("Choose a folder…")}</button>;
 
+  const configFile = (text: React.ReactNode) => <code title={report?.configPath}>{text}</code>;
+
   let body: React.ReactNode = null;
   let footer: React.ReactNode = null;
 
@@ -155,10 +156,11 @@ export function ModelFoldersDialog({ folders: state, runningCount = 0 }: { folde
             <FolderCard key={folder.path} folder={folder} index={index} checked={selected.includes(folder.path)} onToggle={() => toggle(folder.path)} selectable={folders.length > 1 || !selected.includes(folder.path)} />
           ))}
         </ul>
-        <p className="upscale-fine">{t("Adds")}{" "}{chosen.length === 1 ? t("it") : t("them")}{t("to")}{" "}<code title={report?.configPath}>extra_model_paths.yaml</code>.
-          {runningCount ? <>{t("ComfyUI restarts once, stopping")}{" "}{plural(runningCount, 'running generation')}.</> : <>{t("ComfyUI restarts once.")}</>}
+        <p className="upscale-fine">
+          {chosen.length === 1 ? rich('Adds it to <code>extra_model_paths.yaml</code>.', { code: configFile }) : rich('Adds them to <code>extra_model_paths.yaml</code>.', { code: configFile })}{' '}
+          {runningCount ? tn(runningCount, 'ComfyUI restarts once, stopping {n} running generation.', 'ComfyUI restarts once, stopping {n} running generations.') : t('ComfyUI restarts once.')}
         </p>
-        {report?.writable === false ? <p className="upscale-fine is-warn">{t("Can’t write to")}{" "}{report.configLabel}{t(". Check its permissions, or add the folder in ComfyUI yourself.")}</p> : null}
+        {report?.writable === false ? <p className="upscale-fine is-warn">{t("Can’t write to {file}. Check its permissions, or add the folder in ComfyUI yourself.", { file: report.configLabel })}</p> : null}
       </>
     );
     footer = (
@@ -166,7 +168,7 @@ export function ModelFoldersDialog({ folders: state, runningCount = 0 }: { folde
         <button className="btn is-ghost mf-other" onClick={state.pick}>{t("Choose another folder…")}</button>
         {later}
         <button className="btn is-primary" onClick={() => state.add()} disabled={!chosen.length}>
-          <FolderPlus size={14} />{t("Add")}{" "}{plural(chosenCount, 'model')}
+          <FolderPlus size={14} />{tn(chosenCount, 'Add {n} model', 'Add {n} models')}
         </button>
       </>
     );
@@ -181,7 +183,7 @@ export function ModelFoldersDialog({ folders: state, runningCount = 0 }: { folde
     body = (
       <div className="upscale-callout">
         <strong>{t("Add the folder on that computer.")}</strong>
-        <span>{t("In ComfyUI’s folder there, copy")}{" "}<code>extra_model_paths.yaml.example</code>{t("to")}{" "}<code>extra_model_paths.yaml</code>{t(", set")}{" "}<code>{t("base_path")}</code>{t("to your models folder, and restart ComfyUI.")}</span>
+        <span>{rich("In ComfyUI’s folder there, copy <code>extra_model_paths.yaml.example</code> to <code>extra_model_paths.yaml</code>, set <code>base_path</code> to your models folder, and restart ComfyUI.")}</span>
       </div>
     );
     footer = <button className="btn is-primary" onClick={state.close}>{t("Done")}</button>;
@@ -214,7 +216,7 @@ export function ModelFoldersDialog({ folders: state, runningCount = 0 }: { folde
           <div className="upscale-meter mf-meter">
             <strong><AnimatedNumber value={added.count} /></strong>
             <div>
-              <span>{t("From")}{" "}{added.folders.map((folder) => folder.name).join(', ')}</span>
+              <span>{t("From {folders}", { folders: formatList(added.folders.map((folder) => folder.name)) })}</span>
               <span>{t("Pick them in the model menu")}</span>
             </div>
           </div>
@@ -236,8 +238,8 @@ export function ModelFoldersDialog({ folders: state, runningCount = 0 }: { folde
     footer = <button className="btn is-primary" onClick={state.close}>{t("Done")}</button>;
   } else if (stage === 'error') {
     body = state.saved
-      ? <><div className="upscale-callout"><strong>{error}</strong></div><ComfyRestart compact className="upscale-restart" onBack={() => state.scan()} /></>
-      : <div className="upscale-callout is-danger"><strong>{error || t("Try again, or add the folder in ComfyUI yourself.")}</strong></div>;
+      ? <><div className="upscale-callout"><strong>{fromServer(error)}</strong></div><ComfyRestart compact className="upscale-restart" onBack={() => state.scan()} /></>
+      : <div className="upscale-callout is-danger"><strong>{fromServer(error) || t("Try again, or add the folder in ComfyUI yourself.")}</strong></div>;
     footer = state.saved
       ? <button className="btn is-ghost" onClick={state.close}>{t("Finish later")}</button>
       : <>{later}<button className="btn is-primary" onClick={() => state.scan()}>{t("Try again")}</button></>;

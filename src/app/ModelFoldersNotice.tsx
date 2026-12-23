@@ -1,4 +1,4 @@
-import { t } from '../i18n/core.js';
+import { t, tn } from '../i18n/core.js';
 import { useLanguage } from '../i18n/react';
 import React from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
@@ -16,7 +16,6 @@ const GLYPH = [
 ];
 
 function FolderGlyph() {
-  useLanguage();
   return (
     <span className="mf-glyph" aria-hidden="true">
       {GLYPH.flatMap((row, y) => row.split('').map((cell, x) => (
@@ -35,7 +34,6 @@ export function ModelFoldersNotice({ folders: state }: { folders: ModelFolders }
   const reduced = useReducedMotion();
   const folders = state.report?.folders || [];
   const count = folders.reduce((sum, folder) => sum + folder.count, 0);
-  const where = folders.length === 1 ? folders[0].name : `${folders.length} folders`;
   return (
     <AnimatePresence initial={false}>
       {state.noticeVisible ? (
@@ -50,8 +48,8 @@ export function ModelFoldersNotice({ folders: state }: { folders: ModelFolders }
             <button type="button" className="mf-notice-main" onClick={state.openDialog}>
               <FolderGlyph />
               <span className="mf-notice-text">
-                <strong>{count === 1 ? t("1 model") : t("{0} models", { "0": (count) })}{t("found")}</strong>
-                <span>{t("In")}{" "}{where}{t(", which ComfyUI doesn’t read.")}</span>
+                <strong>{tn(count, "{n} model found", "{n} models found")}</strong>
+                <span>{folders.length === 1 ? t("In {folder}, which ComfyUI doesn’t read.", { folder: folders[0].name }) : tn(folders.length, "In {n} folder, which ComfyUI doesn’t read.", "In {n} folders, which ComfyUI doesn’t read.")}</span>
               </span>
               <span className="mf-notice-cta">{t("Add")}</span>
             </button>

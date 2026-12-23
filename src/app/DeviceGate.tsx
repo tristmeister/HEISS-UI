@@ -1,4 +1,4 @@
-import { t } from '../i18n/core.js';
+import { fromServer, msg, t } from '../i18n/core.js';
 import { useLanguage } from '../i18n/react';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { KeyRound, RefreshCw } from 'lucide-react';
@@ -31,7 +31,6 @@ const loopbackNames = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
  * says so and this screen comes back.
  */
 export function DeviceGate({ children }: React.PropsWithChildren) {
-  useLanguage();
   // On localhost there is nothing to wait for; the check runs behind the studio.
   const [state, setState] = useState<GateState>(() => (typeof window !== 'undefined' && loopbackNames.has(window.location.hostname) ? { kind: 'in' } : { kind: 'checking' }));
 
@@ -44,8 +43,8 @@ export function DeviceGate({ children }: React.PropsWithChildren) {
     } catch (error) {
       if (error instanceof ApiError && error.status === 403) {
         setState(error.reason === 'host'
-          ? { kind: 'refused', title: t("Open HEISS UI by its address"), text: error.message }
-          : { kind: 'refused', title: t("Not open to other devices"), text: 'On the computer running HEISS UI, turn on “Open on other devices” in Settings › Connection, then reload this page.' });
+          ? { kind: 'refused', title: msg('Open HEISS UI by its address'), text: error.message }
+          : { kind: 'refused', title: msg('Not open to other devices'), text: msg('On the computer running HEISS UI, turn on “Open on other devices” in Settings › Connection, then reload this page.') });
         return;
       }
       // Not reachable at all: the studio has its own offline screens.
@@ -65,11 +64,12 @@ export function DeviceGate({ children }: React.PropsWithChildren) {
   if (state.kind === 'refused') return <GateMessage title={state.title} text={state.text} />;
   const { studioPassword } = state.status;
   if (!studioPassword.set && !studioPassword.hidden) {
-    return <GateMessage title={t("Set a studio password")} text="Other devices sign in with a studio password. Set one on the computer running HEISS UI in Settings › Connection, then reload this page." />;
+    return <GateMessage title={msg('Set a studio password')} text={msg('Other devices sign in with a studio password. Set one on the computer running HEISS UI in Settings › Connection, then reload this page.')} />;
   }
   return <SignIn legacy={studioPassword.hidden} onSignedIn={() => { window.location.reload(); }} />;
 }
 
+/** Takes both in English, the server's words or ours. */
 function GateMessage({ title, text }: { title: string; text: string }) {
   useLanguage();
   return (
@@ -77,8 +77,8 @@ function GateMessage({ title, text }: { title: string; text: string }) {
       <div className="empty stage-empty hidden-lock-stage">
         <div className="stage-mark"><LockMark className="stage-layer" stage="locked" /></div>
         <div className="stage-copy">
-          <h2>{title}</h2>
-          <p>{text}</p>
+          <h2>{t(title)}</h2>
+          <p>{fromServer(text)}</p>
           <div className="empty-actions">
             <button className="reconnect-btn primary" onClick={() => window.location.reload()}><RefreshCw size={13} />{t("Reload")}</button>
           </div>
@@ -109,7 +109,7 @@ function SignIn({ legacy, onSignedIn }: { legacy: boolean; onSignedIn: () => voi
       window.setTimeout(onSignedIn, 600);
     } catch (reason) {
       setStage('failed');
-      setError(reason instanceof Error ? reason.message : 'That password is incorrect.');
+      setError(reason instanceof Error ? reason.message : msg('That password is incorrect.'));
       setPassword('');
       window.setTimeout(() => inputRef.current?.focus(), 0);
     }
@@ -146,7 +146,7 @@ function SignIn({ legacy, onSignedIn }: { legacy: boolean; onSignedIn: () => voi
                   <button type="submit" disabled={!password || working}>{working ? '…' : t("Sign in")}</button>
                 </form>
                 <div className="hidden-unlock-meta" aria-live="polite">
-                  {error ? <span className="is-error">{error}</span> : null}
+                  {error ? <span className="is-error">{fromServer(error)}</span> : null}
                 </div>
               </div>
             ) : <div className="hidden-unlock-spacer" />}

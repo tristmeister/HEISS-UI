@@ -16,7 +16,7 @@ export function StackRunsButton({ on, onToggle, disabled = false, phone = false 
   const rects = on
     ? [{ x: 6.5, y: 2.25, width: 7, height: 0.01 }, { x: 4.5, y: 4.75, width: 11, height: 0.01 }, { x: 2.5, y: 7.5, width: 15, height: 10 }]
     : [{ x: 2.5, y: 2.5, width: 6.5, height: 15 }, { x: 11, y: 2.5, width: 6.5, height: 6.5 }, { x: 11, y: 11, width: 6.5, height: 6.5 }];
-  const label = disabled ? "Auto-grouping is paused in search results" : on ? "Turn off auto-grouping" : "Turn on auto-grouping";
+  const label = disabled ? t("Auto-grouping is paused in search results") : on ? t("Turn off auto-grouping") : t("Turn on auto-grouping");
   return (
     <Tip content={label}>
       <button

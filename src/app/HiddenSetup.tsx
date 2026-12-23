@@ -1,5 +1,5 @@
-import { t } from '../i18n/core.js';
-import { useLanguage } from '../i18n/react';
+import { fromServer, msg, t, tn } from '../i18n/core.js';
+import { rich, useLanguage } from '../i18n/react';
 import React, { useEffect, useRef, useState } from 'react';
 import { Check, EyeOff, Fingerprint, FolderOpen, LockKeyhole, Sparkles } from 'lucide-react';
 import { Modal } from './Modal';
@@ -14,9 +14,9 @@ import { useComfyRestarting } from './ComfyRestart';
 type Step = "offline" | "intro" | "password" | "biometric" | "scanning" | "ready";
 
 const STEPS: Array<{ label: string; steps: Step[] }> = [
-  { label: "Password", steps: ["offline", "intro", "password"] },
-  { label: "Unlock", steps: ["biometric", "scanning"] },
-  { label: "Ready", steps: ["ready"] }
+  { label: msg("Password"), steps: ["offline", "intro", "password"] },
+  { label: msg("Unlock"), steps: ["biometric", "scanning"] },
+  { label: msg("Ready"), steps: ["ready"] }
 ];
 
 function Stepper({ step, biometricLabel }: { step: Step; biometricLabel: string }) {
@@ -45,9 +45,9 @@ export function passwordStrength(value: string) {
 }
 
 function strengthLabel(value: string) {
-  if (value.length < 8) return value ? `${8 - value.length} more character${8 - value.length === 1 ? "" : "s"}` : "At least 8 characters";
+  if (value.length < 8) return value ? tn(8 - value.length, "{n} more character", "{n} more characters") : t("At least 8 characters");
   const score = passwordStrength(value);
-  return score > 0.85 ? "Strong" : score > 0.6 ? "Good" : "Fair";
+  return score > 0.85 ? t("Strong##password") : score > 0.6 ? t("Good##password") : t("Fair##password");
 }
 
 export function HiddenSetupDialog({ hidden, comfyOnline, comfyUrl, onRecheck, onDone, onChooseFolder }: {
@@ -70,7 +70,7 @@ export function HiddenSetupDialog({ hidden, comfyOnline, comfyUrl, onRecheck, on
   const [offlineOk, setOfflineOk] = useState(false);
   const comfyRestarting = useComfyRestarting();
   const passwordRef = useRef<HTMLInputElement>(null);
-  const label = support?.label || "Touch ID";
+  const label = t(support?.label || "Touch ID");
 
   // Every opening starts over, unless Hidden already exists and only an unlock method was missing.
   useEffect(() => {
@@ -121,7 +121,7 @@ export function HiddenSetupDialog({ hidden, comfyOnline, comfyUrl, onRecheck, on
       setConfirm("");
       setStep(support?.available ? "biometric" : "ready");
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Couldn’t set up Hidden.");
+      setError(reason instanceof Error ? fromServer(reason.message) : t("Couldn’t set up Hidden."));
     } finally {
       setBusy(false);
     }
@@ -137,8 +137,8 @@ export function HiddenSetupDialog({ hidden, comfyOnline, comfyUrl, onRecheck, on
       setStep("biometric");
       if (passkeyCancelled(reason)) return;
       setError(reason instanceof PasskeyWithoutSecretError
-        ? `This browser can’t unlock Hidden with ${label}. Use your password.`
-        : reason instanceof Error ? reason.message : `Couldn’t add ${label}.`);
+        ? t("This browser can’t unlock Hidden with {method}. Use your password.", { method: label })
+        : reason instanceof Error ? fromServer(reason.message) : t("Couldn’t add {method}.", { method: label }));
     }
   };
 
@@ -149,16 +149,16 @@ export function HiddenSetupDialog({ hidden, comfyOnline, comfyUrl, onRecheck, on
     : step === "ready" ? "sealed"
     : "intro";
 
-  const intentLine = intent?.kind === "hide" ? `${intent.items.length === 1 ? "The image moves" : `The ${intent.items.length} images move`} to Hidden when you close this.`
-    : intent?.kind === "generate" ? "The generation starts when you close this."
-    : "Open it from the lock in the dock. Anything made there stays in Hidden.";
+  const intentLine = intent?.kind === "hide" ? tn(intent.items.length, "The image moves to Hidden when you close this.", "The {n} images move to Hidden when you close this.")
+    : intent?.kind === "generate" ? t("The generation starts when you close this.")
+    : t("Open it from the lock in the dock. Anything made there stays in Hidden.");
 
   const copy: Record<Step, { title: string; description: string }> = {
     offline: comfyRestarting ? { title: t("ComfyUI is restarting"), description: t("Setup continues when it’s back, usually in a few seconds. Or set up now.") } : { title: t("Waiting for ComfyUI"), description: t("Hidden removes ComfyUI’s copies of hidden images, so it works best with ComfyUI running. You can also set the password now.") },
     intro: { title: t("Hidden"), description: t("Images you keep to yourself, encrypted on this computer.") },
     password: { title: t("Choose a password"), description: t("Works on any device, and when Touch ID or Windows Hello doesn’t.") },
-    biometric: { title: t("Unlock with {0}", { "0": (label) }), description: support?.available ? `Unlock without typing. Your password still works.` : support?.reason || "Checking this device…" },
-    scanning: { title: t("Waiting for {0}", { "0": (label) }), description: t("Follow the system prompt.") },
+    biometric: { title: t("Unlock with {method}", { method: label }), description: support?.available ? t("Unlock without typing. Your password still works.") : support?.reason ? fromServer(support.reason) : t("Checking this device…") },
+    scanning: { title: t("Waiting for {method}", { method: label }), description: t("Follow the system prompt.") },
     ready: { title: t("Hidden is ready"), description: intentLine }
   };
 
@@ -166,7 +166,7 @@ export function HiddenSetupDialog({ hidden, comfyOnline, comfyUrl, onRecheck, on
   let footer: React.ReactNode = null;
 
   if (step === "offline") {
-    body = <Watcher lastChecked={lastChecked}>{t("Waiting for ComfyUI")}{comfyUrl ? <>{t("at")}{" "}<code>{comfyUrl.replace(/^https?:\/\//, "")}</code></> : null}</Watcher>;
+    body = <Watcher lastChecked={lastChecked}>{comfyUrl ? rich("Waiting for ComfyUI at <code>{address}</code>", { address: comfyUrl.replace(/^https?:\/\//, "") }) : t("Waiting for ComfyUI")}</Watcher>;
     footer = (
       <>
         <button className="btn is-ghost" onClick={close}>{t("Not now")}</button>
@@ -181,7 +181,7 @@ export function HiddenSetupDialog({ hidden, comfyOnline, comfyUrl, onRecheck, on
           <li><LockKeyhole size={15} /><div><strong>{t("Encrypted on this computer")}</strong><span>{t("Images, prompts and settings. While it’s locked, no images or counts show.")}</span></div></li>
           <li><Sparkles size={15} /><div><strong>{t("Tools work as usual")}</strong><span>{t("Upscale, compare, remix and video. Anything made from a Hidden image stays in Hidden.")}</span></div></li>
           <li><EyeOff size={15} /><div><strong>{t("Hide from the gallery")}</strong><span>{t("Move images in, or back out. ComfyUI’s copies are removed.")}</span></div></li>
-          <li><Fingerprint size={15} /><div><strong>{t("Opens with")}{" "}{label}</strong><span>{support?.available ? t("Or your password, on any device.") : t("Or your password. ") + (support?.reason || "")}</span></div></li>
+          <li><Fingerprint size={15} /><div><strong>{t("Opens with {method}", { method: label })}</strong><span>{support?.available ? t("Or your password, on any device.") : [t("Or your password."), fromServer(support?.reason)].filter(Boolean).join(" ")}</span></div></li>
         </ul>
         {status?.readiness && !status.readiness.outputDir ? (
           <div className="upscale-callout is-warn hidden-callout">
@@ -225,27 +225,27 @@ export function HiddenSetupDialog({ hidden, comfyOnline, comfyUrl, onRecheck, on
       <>
         <div className="hidden-device">
           <Fingerprint size={18} />
-          <div><strong>{label}{t("on this device")}</strong><span>{t("Your fingerprint or face stays on this device.")}</span></div>
+          <div><strong>{t("{method} on this device", { method: label })}</strong><span>{t("Your fingerprint or face stays on this device.")}</span></div>
         </div>
         {error ? <p className="upscale-fine is-warn">{error}</p> : null}
       </>
     ) : (
       <div className="upscale-callout">
-        <strong>{support?.reason || t("{0} isn’t available here.", { "0": (label) })}</strong>
-        {support?.localhostUrl ? <span>{t("Open")}{" "}<a href={support.localhostUrl}>{support.localhostUrl.replace(/^https?:\/\//, "")}</a>{t("to add it in Settings › Hidden. Until then, use your password.")}</span> : <span>{t("Use your password for now. You can add")}{" "}{label}{t("later in Settings › Hidden.")}</span>}
+        <strong>{support?.reason ? fromServer(support.reason) : t("{method} isn’t available here.", { method: label })}</strong>
+        {support?.localhostUrl ? <span>{rich("Open <a>{address}</a> to add it in Settings › Hidden. Until then, use your password.", { address: support.localhostUrl.replace(/^https?:\/\//, ""), a: (text) => <a href={support.localhostUrl}>{text}</a> })}</span> : <span>{t("Use your password for now. You can add {method} later in Settings › Hidden.", { method: label })}</span>}
       </div>
     );
     footer = (
       <>
         <button className="btn is-ghost" onClick={() => setStep("ready")} disabled={step === "scanning"}>{support?.available ? t("Not now") : t("Continue")}</button>
-        {support?.available ? <button className="btn is-primary" onClick={enroll} disabled={step === "scanning"}><Fingerprint size={14} /> {step === "scanning" ? t("Waiting…") : t("Use {0}", { "0": (label) })}</button> : null}
+        {support?.available ? <button className="btn is-primary" onClick={enroll} disabled={step === "scanning"}><Fingerprint size={14} /> {step === "scanning" ? t("Waiting…") : t("Use {method}", { method: label })}</button> : null}
       </>
     );
   } else if (step === "ready") {
     body = (
       <ul className="hidden-summary">
         <li><Check size={13} strokeWidth={3} />{t("Password set")}</li>
-        <li className={cn(!hidden.hasPasskey && "is-off")}>{hidden.hasPasskey ? <Check size={13} strokeWidth={3} /> : <span className="hidden-dash" />} {hidden.hasPasskey ? t("{0} unlocks it", { "0": (label) }) : t("{0} not added", { "0": (label) })}</li>
+        <li className={cn(!hidden.hasPasskey && "is-off")}>{hidden.hasPasskey ? <Check size={13} strokeWidth={3} /> : <span className="hidden-dash" />} {hidden.hasPasskey ? t("{method} unlocks it", { method: label }) : t("{method} not added", { method: label })}</li>
         <li><Check size={13} strokeWidth={3} />{t("Locks when idle")}</li>
       </ul>
     );

@@ -1,5 +1,5 @@
-import { t } from '../i18n/core.js';
-import { useLanguage } from '../i18n/react';
+import { formatList, t } from '../i18n/core.js';
+import { rich, useLanguage } from '../i18n/react';
 import React, { useEffect, useRef, useState } from 'react';
 import { Check, ExternalLink, FolderSearch, Plug, RefreshCw } from 'lucide-react';
 import { githubUrl } from './constants';
@@ -102,7 +102,11 @@ export function EmptyStage({ known, offline, restarting = false, device, retryin
   const copy = phase === 'offline' ? 'offline' : sayConnected ? 'connected' : phase === 'empty' ? 'empty' : phase === 'waiting' && slowFirstCheck ? 'looking' : '';
   const where = comfyUrl ? comfyUrl.replace(/^https?:\/\//, '') : '';
   // The other usual ports HEISS UI tries on its own, as ":8000".
-  const ports = nearby.map((address) => /:(\d+)$/.exec(address)?.[1]).filter(Boolean);
+  const ports = nearby.map((address) => /:(\d+)$/.exec(address)?.[1]).filter((port): port is string => Boolean(port));
+  const code = (text: React.ReactNode) => <code className="stage-code">{text}</code>;
+  const checking = !where ? null : ports.length
+    ? rich('Checking <code>{address}</code> and port {ports}.', { code, address: where, ports: formatList(ports) })
+    : rich('Checking <code>{address}</code>.', { code, address: where });
 
   return (
     <section className="gallery">
@@ -115,20 +119,20 @@ export function EmptyStage({ known, offline, restarting = false, device, retryin
           {copy === 'offline' && restarting ? (
             <>
               <h2>{t("Restarting ComfyUI")}</h2>
-              <p>{t("It picks up new nodes and model folders, then reconnects.")}{" "}<RestartEtaText fallback="Usually a few seconds." /></p>
+              <p>{t("It picks up new nodes and model folders, then reconnects.")}{" "}<RestartEtaText fallback={t("Usually a few seconds.")} /></p>
             </>
           ) : copy === 'looking' ? (
             <>
               <h2>{t("Looking for ComfyUI…")}</h2>
-              {where ? <p>{t("Checking")}{" "}<code className="stage-code">{where}</code>{ports.length ? <>{t("and port")}{" "}{ports.join(', ')}</> : null}.</p> : null}
+              {where ? <p>{checking}</p> : null}
             </>
           ) : copy === 'offline' ? (
             <>
               <h2>{retrying ? t("Looking for ComfyUI…") : t("ComfyUI is offline")}</h2>
-              <p>{t("Start ComfyUI and it connects.")}{where ? <>{t("Checking")}{" "}<code className="stage-code">{where}</code>{ports.length ? <>{t("and port")}{" "}{ports.join(', ')}</> : null}.</> : null}</p>
+              <p>{t("Start ComfyUI and it connects.")}{checking ? <> {checking}</> : null}</p>{/* i18n-ignore: two whole sentences */}
               <div className="empty-actions">
                 <button className="reconnect-btn primary" onClick={onRetry} disabled={retrying} aria-busy={retrying || undefined}><RefreshCw size={13} className={cn(retrying && 'spin')} /> {retrying ? t("Checking…") : t("Check again")}</button>
-                {thisComputer ? <button className="reconnect-btn" onClick={onOpenConnection}><Plug size={13} />{t("Change address")}</button> : null}
+                {thisComputer ? <button className="reconnect-btn" onClick={onOpenConnection}><Plug size={13} /> {t("Change address")}</button> : null}
               </div>
               {onNoComfy
                 ? <button type="button" className="stage-link" onClick={onNoComfy}>{t("No ComfyUI yet?")}</button>
@@ -136,13 +140,13 @@ export function EmptyStage({ known, offline, restarting = false, device, retryin
             </>
           ) : copy === 'connected' ? (
             <>
-              <h2 className="stage-connected"><span><Check size={12} strokeWidth={3} /></span>{t("Connected")}</h2>
-              <p>{device ? t("ComfyUI on {0}", { "0": (device) }) : t("ComfyUI is ready.")}</p>
+              <h2 className="stage-connected"><span><Check size={12} strokeWidth={3} /></span> {t("Connected")}</h2>{/* i18n-ignore: a check mark and its word */}
+              <p>{device ? t('ComfyUI on {device}', { device }) : t("ComfyUI is ready.")}</p>
             </>
           ) : copy === 'empty' && noModels && starter && thisComputer ? (
             <>
               <h2>{t("Choose a first model")}</h2>
-              <p>{t("It downloads with everything it needs.")}{onFindModels ? <>{t("Already have models on this computer?")}{" "}<button type="button" className="stage-inline-link" onClick={onFindModels}>{t("Find them")}</button>.</> : null}</p>
+              <p>{t("It downloads with everything it needs.")}{onFindModels ? <> {rich('Already have models on this computer? <a>Find them</a>.', { a: (text) => <button type="button" className="stage-inline-link" onClick={onFindModels}>{text}</button> })}</> : null}</p>
               {starter}
             </>
           ) : copy === 'empty' && noModels ? (
@@ -150,8 +154,8 @@ export function EmptyStage({ known, offline, restarting = false, device, retryin
               <h2>{t("No models yet")}</h2>
               <p>{thisComputer ? t("Put a checkpoint or diffusion model in ComfyUI’s models folder, or find models elsewhere on this computer.") : t("Add a checkpoint or diffusion model to ComfyUI on the computer running HEISS UI, and it shows up here.")}</p>
               <div className="empty-actions">
-                {onFindModels && thisComputer ? <button className="reconnect-btn primary" onClick={onFindModels}><FolderSearch size={13} />{t("Find models")}</button> : null}
-                <a className="reconnect-btn" href={`${githubUrl}#supported-models`} target="_blank" rel="noreferrer"><ExternalLink size={13} />{t("Which models work")}</a>
+                {onFindModels && thisComputer ? <button className="reconnect-btn primary" onClick={onFindModels}><FolderSearch size={13} /> {t("Find models")}</button> : null}
+                <a className="reconnect-btn" href={`${githubUrl}#supported-models`} target="_blank" rel="noreferrer"><ExternalLink size={13} /> {t("Which models work")}</a>
               </div>
             </>
           ) : copy === 'empty' ? (

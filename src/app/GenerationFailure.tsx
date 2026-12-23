@@ -1,4 +1,4 @@
-import { t } from '../i18n/core.js';
+import { fromServer, msg, t } from '../i18n/core.js';
 import { useLanguage } from '../i18n/react';
 import React from 'react';
 import { AlertTriangle, Bug, ChevronDown, ChevronRight, Download, LifeBuoy, Minimize2, RefreshCw, RotateCcw, RotateCw } from 'lucide-react';
@@ -12,11 +12,11 @@ import type { RetryOptions } from './retry';
 import type { ShowToast } from './toast';
 import type { GalleryItem, GenerationFailure } from './types';
 
-/** The failure a gallery item carries; older items only kept the message in their name. */
+/** The failure a gallery item carries; older items only kept the message in their name. In English, for the report; shown with fromServer(). */
 export function failureOf(item: GalleryItem): GenerationFailure {
   if (item.failure) return item.failure;
   const text = String(item.filename || '').trim();
-  return { title: t("Generation failed"), summary: text || 'ComfyUI didn’t say why.', detail: text };
+  return { title: msg('Generation failed'), summary: text || msg('ComfyUI didn’t say why.'), detail: text };
 }
 
 function reportFor(item: GalleryItem, failure: GenerationFailure) {
@@ -43,8 +43,8 @@ export function FailureTile({ item }: { item: GalleryItem }) {
     <div className="failure-tile">
       <div className="failure-tile-body">
         <div className="failure-icon" aria-hidden="true"><AlertTriangle size={17} strokeWidth={2} /></div>
-        <strong>{failure.title}</strong>
-        <p>{failure.summary}</p>
+        <strong>{fromServer(failure.title)}</strong>
+        <p>{fromServer(failure.summary)}</p>
         {/* The whole tile opens the viewer; say so, since the fix lives there. */}
         <div className="failure-more">{failure.hint ? t("How to fix") : t("Show details")}<ChevronRight size={12} strokeWidth={2.25} /></div>
       </div>
@@ -73,7 +73,7 @@ function fixButtons(item: GalleryItem, failure: GenerationFailure, fixes: Failur
   const canRerun = Boolean(item.prompt && item.model && item.settings);
   if (failure.fix === 'memory' && canRerun) {
     return [
-      ...(admin ? [{ label: failure.retry?.tiledDecode ? 'Free memory, decode in tiles' : 'Free memory and try again', icon: <RotateCw size={14} />, run: () => fixes.freeMemoryAndRetry(item) }] : []),
+      ...(admin ? [{ label: failure.retry?.tiledDecode ? t('Free memory, decode in tiles') : t('Free memory and try again'), icon: <RotateCw size={14} />, run: () => fixes.freeMemoryAndRetry(item) }] : []),
       { label: t("Try again smaller"), icon: <Minimize2 size={14} />, run: () => fixes.retry(item, { smaller: true }) }
     ];
   }
@@ -112,9 +112,9 @@ export function FailurePanel({ item, onCopy, onReuse, fixes, showToast, onNodesI
   return (
     <div className="failure-panel" onClick={(event) => event.stopPropagation()} onPointerDown={(event) => event.stopPropagation()} onWheel={(event) => event.stopPropagation()}>
       <div className="failure-icon is-large" aria-hidden="true"><AlertTriangle size={22} strokeWidth={2} /></div>
-      <h3>{failure.title}</h3>
-      <p className="failure-summary">{failure.summary}</p>
-      {failure.hint ? <p className="failure-hint">{failure.hint}</p> : null}
+      <h3>{fromServer(failure.title)}</h3>
+      <p className="failure-summary">{fromServer(failure.summary)}</p>
+      {failure.hint ? <p className="failure-hint">{fromServer(failure.hint)}</p> : null}
       {failure.nodePack && showToast ? (
         <div className="failure-install">
           <NodeInstall pack={failure.nodePack} plan={failure.install} autoInstall={failure.autoInstall} showToast={showToast} onRestarted={() => onNodesInstalled?.()} afterRestart={t("Then run it again.")} />
@@ -130,8 +130,8 @@ export function FailurePanel({ item, onCopy, onReuse, fixes, showToast, onNodesI
       <div className={cn('failure-actions', buttons.length > 0 && 'is-secondary')}>
         {onReuse ? <button type="button" className={cn('btn', !buttons.length && 'is-primary', buttons.length > 0 && 'is-ghost')} onClick={onReuse}><RotateCcw size={14} />{t("Use these settings")}</button> : null}
         <button type="button" className={cn('btn', buttons.length > 0 && 'is-ghost')} onClick={() => copyWith(copyReport)}><CopyIcon copied={Boolean(copied)} /> {copied ? t("Copied") : t("Copy report")}</button>
-        {/* Straight to the feedback board, filled in; the setup lines are added (and shown) in the dialog. */}
-        <button type="button" className="btn is-ghost" onClick={() => openFeedback({ kind: 'bug', title: t("Generation failed: {0}", { "0": (failure.title) }), body: reportFor(item, failure).split('\n').slice(1).join('\n').trim(), withSetup: true, from: 'failure' })}><Bug size={14} />{t("Report bug")}</button>
+        {/* Straight to the feedback board, filled in and in English (i18n-ignore); the setup lines are added (and shown) in the dialog. */}
+        <button type="button" className="btn is-ghost" onClick={() => openFeedback({ kind: 'bug', title: `Generation failed: ${failure.title}`, body: reportFor(item, failure).split('\n').slice(1).join('\n').trim(), withSetup: true, from: 'failure' })}><Bug size={14} />{t("Report bug")}</button>
         <a className="btn is-ghost" href={troubleshootingUrl(failure.help)} target="_blank" rel="noreferrer"><LifeBuoy size={14} />{t("Troubleshooting")}</a>
       </div>
       {hasDetail ? (

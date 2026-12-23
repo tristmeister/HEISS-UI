@@ -3,6 +3,7 @@ import { useLanguage } from '../i18n/react';
 import React, { useEffect, useRef, useState } from 'react';
 import { Container, Controls, PlayButton, Time, TimeSlider, MuteButton, FullscreenButton } from '@videojs/react';
 import { Video, VideoPlayer, VideoSkin } from '@videojs/react/video';
+import { I18nProvider } from '@videojs/react/i18n';
 import '@videojs/react/video/skin.css';
 import { Play, Pause, Volume2, VolumeX, RotateCcw, Maximize, Minimize } from 'lucide-react';
 import { usePhone } from './device';
@@ -12,7 +13,6 @@ import { titleFromPrompt } from './format';
 import { mediaUrl } from './mediaUrl';
 
 function PlayerControls({ desktop = false }: { desktop?: boolean }) {
-  useLanguage();
   return (
     <Controls.Root visibility="always">
       <Controls.Content className={`heiss-video-controls${desktop ? ' heiss-video-desktop-controls' : ''}`}>
@@ -32,7 +32,7 @@ function PlayerControls({ desktop = false }: { desktop?: boolean }) {
 }
 
 export default function VideoViewer({ item }: { item: Output & { width?: number; height?: number } }) {
-  useLanguage();
+  const language = useLanguage();
   const phone = usePhone();
   const host = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -84,9 +84,10 @@ export default function VideoViewer({ item }: { item: Output & { width?: number;
         window.dispatchEvent(new KeyboardEvent('keydown', { key: e.key }));
       }}
       onKeyDown={(e) => { if (e.key !== 'Escape') e.stopPropagation(); }}>
-      <VideoPlayer key={`${item.url}:${attempt}`} title={titleFromPrompt(item.prompt || item.filename)}>
+      {/* The player brings its own words for its buttons. */}
+      <I18nProvider locale={language}><VideoPlayer key={`${item.url}:${attempt}`} title={titleFromPrompt(item.prompt || item.filename)}>
         {phone ? <Container className="heiss-phone-video" style={frame}>{media}<PlayerControls /></Container> : <VideoSkin className="heiss-desktop-video" style={frame}>{media}<PlayerControls desktop /></VideoSkin>}
-      </VideoPlayer>
+      </VideoPlayer></I18nProvider>
       {error ? <div className="heiss-video-error" role="alert"><p>{error}</p><button type="button" onClick={() => { setError(''); setAttempt((n) => n + 1); }}><RotateCcw size={16} />{t("Try again")}</button></div> : null}
     </div>
   );

@@ -133,7 +133,7 @@ export function UpscaleCompare({ item, zoomed }: { item: GalleryItem; zoomed: bo
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={valueNow}
-      aria-valuetext={`${valueNow}% original`}
+      aria-valuetext={t("{percent}% original", { percent: valueNow })}
     >
       <div className="upscale-compare-frame" ref={frameRef}>
         {/* The upscale underneath; the original is revealed from the left, under its tag. */}
@@ -145,7 +145,7 @@ export function UpscaleCompare({ item, zoomed }: { item: GalleryItem; zoomed: bo
           <span><ChevronsLeftRight size={15} strokeWidth={2.2} /></span>
         </div>
         <span className="upscale-compare-tag is-before">{t("Original")}</span>
-        <span className="upscale-compare-tag is-after">{t("Upscaled")}{item.upscale?.scale ? ` ${item.upscale.scale}×` : ''}</span>
+        <span className="upscale-compare-tag is-after">{item.upscale?.scale ? t("Upscaled {scale}×", { scale: item.upscale.scale }) : t("Upscaled")}</span>
       </div>
     </div>
   );

@@ -1,4 +1,4 @@
-import { t } from '../i18n/core.js';
+import { fromServer, t } from '../i18n/core.js';
 import { useLanguage } from '../i18n/react';
 import React, { useEffect, useRef } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
@@ -64,8 +64,8 @@ export function UpscaleNoticePopover({ notice, onDismiss, placement }: {
     >
       <span className="upscale-notice-icon" aria-hidden="true"><Icon size={14} /></span>
       <span className="upscale-notice-text">
-        <strong>{notice.title}</strong>
-        <span>{notice.message}</span>
+        <strong>{fromServer(notice.title)}</strong>
+        <span>{fromServer(notice.message)}</span>
       </span>
       <span
         className="upscale-notice-close"

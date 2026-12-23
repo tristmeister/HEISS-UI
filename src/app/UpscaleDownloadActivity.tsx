@@ -29,7 +29,6 @@ const jitter = (x: number, y: number) => ((x * 73 + y * 151) % 97) / 97;
 
 /** The setup hero's arrow, drawn as SVG cells: dim until the fill line reaches them, ember below it, white-hot at it. */
 export function MiniArrow({ mode, progress }: { mode: Mode; progress: number }) {
-  useLanguage();
   const gap = useCellGap(0.1);
   const filled = mode === 'downloading' ? Math.round(progress * rows) : rows;
   const front = rows - filled;
@@ -81,10 +80,10 @@ export function MiniArrow({ mode, progress }: { mode: Mode; progress: number }) 
 
 export function formatEta(seconds: number) {
   if (!Number.isFinite(seconds) || seconds <= 0) return '';
-  if (seconds < 60) return 'under a minute left';
+  if (seconds < 60) return t('under a minute left');
   const minutes = Math.round(seconds / 60);
-  if (minutes < 60) return `${minutes} min left`;
-  return `${Math.floor(minutes / 60)} h ${minutes % 60} min left`;
+  if (minutes < 60) return t('{minutes} min left', { minutes });
+  return t('{hours} h {minutes} min left', { hours: Math.floor(minutes / 60), minutes: minutes % 60 });
 }
 
 /**
@@ -94,6 +93,7 @@ export function formatEta(seconds: number) {
  * it reopens setup, which takes over while open.
  */
 export function useUpscaleDownloadActivity(setup: UpscaleSetup, install: UpscaleInstall): Activity | null {
+  useLanguage();
   const { stage, open } = setup;
   // The image it went on to upscale once ready: its thumbnail, 'pending' without one, '' when none waited.
   const [finished, setFinished] = useState<string | null>(null);
@@ -133,10 +133,10 @@ export function useUpscaleDownloadActivity(setup: UpscaleSetup, install: Upscale
     setFinished(null);
   };
 
-  const title = mode === 'downloading' ? 'Downloading SeedVR2'
-    : mode === 'verifying' ? 'Checking the download'
-    : mode === 'ready' ? 'Smart upscale is ready'
-    : 'Download stopped';
+  const title = mode === 'downloading' ? t('Downloading SeedVR2')
+    : mode === 'verifying' ? t('Checking the download')
+    : mode === 'ready' ? t('Smart upscale is ready')
+    : t('Download stopped');
   return {
     id: 'upscale-download',
     phase: mode,
@@ -146,14 +146,14 @@ export function useUpscaleDownloadActivity(setup: UpscaleSetup, install: Upscale
     figure: mode === 'downloading' ? <><AnimatedNumber value={Math.floor(progress * 100)} />%</> : undefined,
     progress: mode === 'downloading' ? progress : undefined,
     meta: mode === 'downloading'
-      ? [received ? `${formatBytes(received)} of ${formatBytes(total)}` : total ? formatBytes(total) : '', speed > 0 ? `${formatBytes(speed)}/s` : 'connecting', formatEta(eta)].filter(Boolean).join(' · ')
-      : mode === 'verifying' ? 'Almost ready'
-      : mode === 'ready' ? (finished ? 'Upscaling the image' : 'Use the upscale arrow on any image')
-      : 'Click to resume',
+      ? [received ? t('{received} of {total}', { received: formatBytes(received), total: formatBytes(total) }) : total ? formatBytes(total) : '', speed > 0 ? `${formatBytes(speed)}/s` : t('connecting'), formatEta(eta)].filter(Boolean).join(' · ')
+      : mode === 'verifying' ? t('Almost ready')
+      : mode === 'ready' ? (finished ? t('Upscaling the image') : t('Use the upscale arrow on any image'))
+      : t('Click to resume'),
     aside: waitingThumb ? <SafeImg className="activity-thumb is-waiting" src={waitingThumb} draggable={false} title={t("Upscales when the download is done")} />
       : readyThumb ? <SafeImg className="activity-thumb" src={readyThumb} draggable={false} />
       : null,
-    open: { label: t("{0}. Open smart upscale setup", { "0": (title) }), run: () => setup.openSetup() },
+    open: { label: t("{title}. Open smart upscale setup", { title }), run: () => setup.openSetup() },
     dismiss: mode === 'error' || mode === 'ready' ? { label: t("Dismiss"), run: dismiss } : undefined,
     expire: mode === 'ready' ? { after: READY_HOLD_MS, run: () => setFinished(null) } : undefined
   };

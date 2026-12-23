@@ -1,5 +1,5 @@
-import { t } from '../i18n/core.js';
-import { useLanguage } from '../i18n/react';
+import { t, tn } from '../i18n/core.js';
+import { rich, useLanguage } from '../i18n/react';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Reorder, useDragControls } from 'framer-motion';
 import { AlertTriangle, ArrowLeft, Check, ChevronDown, GripVertical, Layers, Plus, RotateCcw, Save, Search, Star, X } from 'lucide-react';
@@ -61,7 +61,7 @@ function StrengthControl({ value, onChange, disabled, label }: { value: number; 
     <div className={cn('lora-strength', disabled && 'is-disabled')}>
       <input
         type="range"
-        aria-label={t("{0} strength", { "0": (label) })}
+        aria-label={t('{name} strength', { name: label })}
         min={strengthMin}
         max={strengthMax}
         step={0.05}
@@ -73,7 +73,7 @@ function StrengthControl({ value, onChange, disabled, label }: { value: number; 
       <Tip content={t("Type a value. Arrow keys nudge by 0.01, Shift by 0.1")}>
         <input
           className="lora-strength-value is-bare"
-          aria-label={t("{0} strength value", { "0": (label) })}
+          aria-label={t('{name} strength value', { name: label })}
           inputMode="decimal"
           value={draft ?? value.toFixed(2)}
           onFocus={(event) => { setDraft(value.toFixed(2)); requestAnimationFrame(() => event.target.select()); }}
@@ -147,7 +147,7 @@ function LoraCard({ item, index, count, missing, overLimit, info, otherModel, on
         <button
           type="button"
           className="lora-grip"
-          aria-label={t("Reorder {0}. Use the arrow keys to move it.", { "0": (label) })}
+          aria-label={t('Reorder {name}. Use the arrow keys to move it.', { name: label })}
           onPointerDown={(event) => controls.start(event)}
           onKeyDown={(event) => {
             if (event.key === 'ArrowUp' && index > 0) { event.preventDefault(); onMove(index - 1); }
@@ -158,17 +158,17 @@ function LoraCard({ item, index, count, missing, overLimit, info, otherModel, on
         </button>
       ) : null}
       <div className="lora-card-top">
-        <Tip content={folder ? t("{0} · click to swap", { "0": (folder) }) : t("Click to swap for another LoRA")}>
+        <Tip content={folder ? t('{folder} · click to swap', { folder }) : t("Click to swap for another LoRA")}>
           <button type="button" className="lora-name" onClick={onSwap}>{label}</button>
         </Tip>
-        <Tip content={t("Remove")}><button type="button" className="lora-remove" aria-label={t("Remove {0}", { "0": (label) })} onClick={onRemove}><X size={13} /></button></Tip>
-        <Switch size="sm" label={item.enabled ? t("Turn off {0}", { "0": (label) }) : t("Turn on {0}", { "0": (label) })} checked={item.enabled} onChange={(enabled) => onChange({ enabled })} />
+        <Tip content={t("Remove")}><button type="button" className="lora-remove" aria-label={t('Remove {name}', { name: label })} onClick={onRemove}><X size={13} /></button></Tip>
+        <Switch size="sm" label={item.enabled ? t('Turn off {name}', { name: label }) : t('Turn on {name}', { name: label })} checked={item.enabled} onChange={(enabled) => onChange({ enabled })} />
       </div>
       <StrengthControl label={label} value={item.strength} disabled={!item.enabled} onChange={(strength) => onChange({ strength })} />
       {!missing && item.enabled && info?.triggers?.length ? <TriggerWords words={info.triggers} /> : null}
       {missing ? <p className="lora-warning"><AlertTriangle size={12} />{t("Not in ComfyUI’s LoRA folder")}</p> : null}
       {!missing && overLimit ? <p className="lora-warning"><AlertTriangle size={12} />{t("Over this workflow’s limit, so it isn’t used")}</p> : null}
-      {!missing && !overLimit && otherModel ? <p className="lora-warning is-soft"><AlertTriangle size={12} />{t("Made for")}{" "}{otherModel}{t(", so it may not work here")}</p> : null}
+      {!missing && !overLimit && otherModel ? <p className="lora-warning is-soft"><AlertTriangle size={12} />{t('Made for {model}, so it may not work here', { model: otherModel })}</p> : null}
     </Reorder.Item>
   );
 }
@@ -194,7 +194,7 @@ function LoraPicker({ options, profile, fitOf, baseOf, current, favorites, recen
   onSwap: (name: string) => void;
   onClose: () => void;
 }) {
-  useLanguage();
+  const language = useLanguage();
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
   const [highlight, setHighlight] = useState(0);
@@ -213,12 +213,12 @@ function LoraPicker({ options, profile, fitOf, baseOf, current, favorites, recen
     const suggested = recommendedLoras(options, profile, '', fitOf).filter((name) => !fav.includes(name) && !rec.includes(name)).slice(0, 6);
     if (fav.length) out.push({ id: 'favorites', label: t("Favorites"), rows: fav.map((name) => ({ key: `f:${name}`, name })) });
     if (rec.length) out.push({ id: 'recents', label: t("Recent"), rows: rec.map((name) => ({ key: `r:${name}`, name })) });
-    if (suggested.length) out.push({ id: 'suggested', label: profile?.familyName || profile?.family ? `Suggested for ${profile.familyName || profile.family}` : 'Suggested', rows: suggested.map((name) => ({ key: `s:${name}`, name })) });
+    if (suggested.length) out.push({ id: 'suggested', label: profile?.familyName || profile?.family ? t('Suggested for {model}', { model: profile.familyName || profile.family }) : t('Suggested'), rows: suggested.map((name) => ({ key: `s:${name}`, name })) });
     for (const group of loraGroups(options, profile, '', fitOf)) {
       out.push({ id: group.id, label: group.label, collapsible: true, rows: group.loras.map((name) => ({ key: `${group.id}:${name}`, name })) });
     }
     return out;
-  }, [available, favorites, fitOf, options, profile, query, recents]);
+  }, [available, favorites, fitOf, language, options, profile, query, recents]);
 
   const visibleRows = useMemo(() => sections.flatMap((section) => collapsed.has(section.id) ? [] : section.rows), [collapsed, sections]);
   useEffect(() => { setHighlight(0); }, [query]);
@@ -240,7 +240,7 @@ function LoraPicker({ options, profile, fitOf, baseOf, current, favorites, recen
     <div className="lora-picker" role="dialog" aria-label={swapping ? t("Replace LoRA") : t("Add LoRAs")}>
       <div className="lora-picker-head">
         <button type="button" className="btn is-ghost lora-picker-back" onClick={onClose}><ArrowLeft size={14} />{t("Back")}</button>
-        <span>{swapping ? <>{t("Replace")}{" "}<strong>{fileName(swapping)}</strong></> : remaining > 0 ? t("Add up to {0}", { "0": (remaining) }) : t("Stack is full")}</span>
+        <span>{swapping ? rich('Replace <strong>{name}</strong>', { name: fileName(swapping) }) : remaining > 0 ? t('Add up to {n}', { n: remaining }) : t("Stack is full")}</span>
       </div>
       <label className="lora-picker-search">
         <Search size={14} />
@@ -248,7 +248,7 @@ function LoraPicker({ options, profile, fitOf, baseOf, current, favorites, recen
           ref={inputRef}
           className="is-framed"
           value={query}
-          placeholder={t("Search {0} LoRAs", { "0": (options.length) })}
+          placeholder={tn(options.length, 'Search {n} LoRA', 'Search {n} LoRAs')}
           aria-label={t("Search LoRAs")}
           onChange={(event) => setQuery(event.target.value)}
           onKeyDown={(event) => {
@@ -297,11 +297,11 @@ function LoraPicker({ options, profile, fitOf, baseOf, current, favorites, recen
                       <strong>{fileName(row.name)}</strong>
                       {folderOf(row.name) && (query || !section.collapsible) ? <span>{folderOf(row.name)}</span> : null}
                     </span>
-                    {added ? <em>{t("Added")}</em> : fitOf(row.name) === 'other' && baseOf(row.name) ? <em className="lora-fit" title={t("Made for {0}", { "0": (baseOf(row.name)) })}>{baseOf(row.name)}</em> : null}
+                    {added ? <em>{t("Added")}</em> : fitOf(row.name) === 'other' && baseOf(row.name) ? <em className="lora-fit" title={t('Made for {model}', { model: baseOf(row.name) })}>{baseOf(row.name)}</em> : null}
                     <button
                       type="button"
                       className={cn('lora-option-star', favorite && 'active')}
-                      aria-label={favorite ? t("Unfavorite {0}", { "0": (fileName(row.name)) }) : t("Favorite {0}", { "0": (fileName(row.name)) })}
+                      aria-label={favorite ? t('Unfavorite {name}', { name: fileName(row.name) }) : t('Favorite {name}', { name: fileName(row.name) })}
                       onClick={(event) => { event.stopPropagation(); onToggleFavorite(row.name); }}
                     >
                       <Star size={13} fill={favorite ? 'currentColor' : 'none'} />
@@ -312,13 +312,13 @@ function LoraPicker({ options, profile, fitOf, baseOf, current, favorites, recen
             </div>
           );
         })}
-        {!visibleRows.length && query ? <div className="lora-empty"><p>{t("No LoRAs match “")}{query}”.</p></div> : null}
+        {!visibleRows.length && query ? <div className="lora-empty"><p>{t('No LoRAs match “{query}”.', { query })}</p></div> : null}
       </div>
       {multi ? (
         <div className="lora-picker-foot">
-          <span>{full && remaining > 0 ? t("This workflow takes {0} more", { "0": (remaining) }) : selected.length ? t("{0} selected", { "0": (selected.length) }) : t("Click to select, Enter to toggle")}</span>
+          <span>{full && remaining > 0 ? t('This workflow takes {n} more', { n: remaining }) : selected.length ? t('{n} selected', { n: selected.length }) : t("Click to select, Enter to toggle")}</span>
           <button type="button" className="btn is-primary" disabled={!selected.length} onClick={() => onAdd(selected)}>
-            <Plus size={14} />{t("Add")}{selected.length > 1 ? ` ${selected.length}` : ''}
+            <Plus size={14} /> {selected.length > 1 ? t('Add {n}', { n: selected.length }) : t('Add')}
           </button>
         </div>
       ) : null}
@@ -338,7 +338,7 @@ function suggestStackName(loras: LoraSelection[], taken: string[]) {
   const enabled = loras.filter((item) => item.enabled);
   const lead = [...(enabled.length ? enabled : loras)].sort((x, y) => y.strength - x.strength)[0];
   let name = lead ? pretty(lead) : '';
-  if (!name) name = 'My stack';
+  if (!name) name = t('My stack');
   if (name.length > 22) name = `${name.slice(0, 21).trim()}…`;
   if (loras.length > 1) name += ` +${loras.length - 1}`;
   let unique = name;
@@ -390,19 +390,19 @@ function Stacks({ library, loras, activeId, setActiveId, onLoad }: {
   const modified = Boolean(active && loras.length && !sameStack(active.loras, loras));
   const matchesSaved = library.stacks.some((stack) => sameStack(stack.loras, loras));
   const canSaveNew = loras.length > 0 && !matchesSaved && !modified;
-  const family = library.familyLabel || 'this model';
+  const family = library.familyLabel || t('this model');
 
   if (!library.stacks.length && !loras.length) return null;
   const remove = async (stack: LoraSnapshot) => { if (await library.deleteStack(stack) && stack.id === activeId) setActiveId(''); };
 
   return (
-    <section className="lora-stacks" aria-label={t("Saved stacks for {0}", { "0": (family) })}>
+    <section className="lora-stacks" aria-label={library.familyLabel ? t('Saved stacks for {model}', { model: family }) : t('Saved stacks for this model')}>
       {library.stacks.length ? (
         <div className="lora-chips">
           {library.stacks.map((stack) => {
             const isActive = stack.id === active?.id;
             if (naming?.mode === 'rename' && naming.id === stack.id) {
-              return <NameField key={stack.id} initial={stack.name} action="Rename" onSave={(name) => { library.renameStack(stack.id, name); setNaming(null); }} onCancel={() => setNaming(null)} />;
+              return <NameField key={stack.id} initial={stack.name} action={t('Rename')} onSave={(name) => { library.renameStack(stack.id, name); setNaming(null); }} onCancel={() => setNaming(null)} />;
             }
             return (
               <Tip key={stack.id} content={<>{stack.loras.map((item) => fileName(item.name)).join(', ') || t("Empty")}<br /><span className="lora-tip-hint">{t("Double-click to rename")}</span></>}>
@@ -421,7 +421,7 @@ function Stacks({ library, loras, activeId, setActiveId, onLoad }: {
                     <span className="lora-chip-name">{stack.name}</span>
                     <em>{stack.loras.length}</em>
                   </button>
-                  <button type="button" className="lora-chip-remove" aria-label={t("Delete stack {0}", { "0": (stack.name) })} onClick={() => remove(stack)}><X size={11} /></button>
+                  <button type="button" className="lora-chip-remove" aria-label={t('Delete stack {name}', { name: stack.name })} onClick={() => remove(stack)}><X size={11} /></button>
                 </span>
               </Tip>
             );
@@ -432,19 +432,19 @@ function Stacks({ library, loras, activeId, setActiveId, onLoad }: {
       {naming?.mode === 'new' ? (
         <NameField
           initial={suggestStackName(loras, library.stacks.map((stack) => stack.name))}
-          action="Save"
+          action={t('Save')}
           onSave={(name) => { const stack = library.saveStack(name); setActiveId(stack.id); setNaming(null); }}
           onCancel={() => setNaming(null)}
         />
       ) : modified && active ? (
         <div className="lora-stack-changes">
           <span><i aria-hidden="true" />{t("Unsaved changes")}</span>
-          <Tip content={t("Save these LoRAs into {0}", { "0": (active.name) })}><button type="button" className="lora-text-action is-strong" onClick={() => library.updateStack(active.id)}>{t("Update")}</button></Tip>
+          <Tip content={t('Save these LoRAs into {name}', { name: active.name })}><button type="button" className="lora-text-action is-strong" onClick={() => library.updateStack(active.id)}>{t("Update")}</button></Tip>
           <button type="button" className="lora-text-action" onClick={() => setNaming({ mode: 'new' })}>{t("Save as new")}</button>
         </div>
       ) : canSaveNew ? (
         <button type="button" className="lora-save-chip" onClick={() => setNaming({ mode: 'new' })}>
-          <Save size={12} />{t("Save as stack")}{library.stacks.length ? '' : <span>{t("for every")}{" "}{family}{t("workflow")}</span>}
+          <Save size={12} />{t('Save as stack')}{library.stacks.length ? '' : <span> {library.familyLabel ? t('for every {model} workflow', { model: family }) : t('for every workflow of this model')}</span>}
         </button>
       ) : null}
     </section>
@@ -498,11 +498,11 @@ export function LoraPanel({ loras, setLoras, options, profile, limit, library, r
     undoTimer.current = window.setTimeout(() => setUndo(null), 6000);
   };
   const update = (index: number, patch: Partial<LoraSelection>) => setLoras((current) => current.map((item, i) => i === index ? { ...item, ...patch } : item));
-  const remove = (index: number) => withUndo(`Removed ${fileName(loras[index].name)}`, loras.filter((_, i) => i !== index));
-  const clearAll = () => { withUndo(`Cleared ${loras.length} LoRA${loras.length === 1 ? '' : 's'}`, []); setActiveStackId(''); };
+  const remove = (index: number) => withUndo(t('Removed {name}', { name: fileName(loras[index].name) }), loras.filter((_, i) => i !== index));
+  const clearAll = () => { withUndo(tn(loras.length, 'Cleared {n} LoRA', 'Cleared {n} LoRAs'), []); setActiveStackId(''); };
   const loadStack = (stack: LoraSnapshot) => {
     const unsaved = loras.length > 0 && !library.stacks.some((item) => sameStack(item.loras, loras));
-    if (unsaved) withUndo(`Loaded ${stack.name}`, stack.loras);
+    if (unsaved) withUndo(t('Loaded {name}', { name: stack.name }), stack.loras);
     else library.loadStack(stack);
   };
   const allOff = loras.length > 0 && loras.every((item) => !item.enabled);
@@ -545,7 +545,7 @@ export function LoraPanel({ loras, setLoras, options, profile, limit, library, r
   return (
     <div className="lora-panel">
       <header className="lora-head">
-        <span className="lora-count">{loras.length ? <>{activeCount}{t("active")}{" "}<em>· {loras.length}/{cap}</em></> : t("Up to {0} LoRAs", { "0": (cap) })}</span>
+        <span className="lora-count">{loras.length ? rich('{n} active <em>· {count}/{limit}</em>', { n: activeCount, count: loras.length, limit: cap }) : tn(cap, 'Up to {n} LoRA', 'Up to {n} LoRAs')}</span>
         {loras.length ? (
           <>
             <Tip content={allOff ? t("Turn all LoRAs back on") : t("Turn all LoRAs off")}>
@@ -581,7 +581,7 @@ export function LoraPanel({ loras, setLoras, options, profile, limit, library, r
         </Reorder.Group>
       ) : (
         <div className="lora-empty">
-          <p>{t("LoRAs steer style, characters or detail on top of the model.")}{library.stacks.length ? t(" Load a saved stack above, or add one.") : t(" Add one to start.")}</p>
+          <p>{library.stacks.length ? t('LoRAs steer style, characters or detail on top of the model. Load a saved stack above, or add one.') : t('LoRAs steer style, characters or detail on top of the model. Add one to start.')}</p>
         </div>
       )}
 
@@ -593,7 +593,7 @@ export function LoraPanel({ loras, setLoras, options, profile, limit, library, r
       ) : null}
 
       <button type="button" className="btn lora-add" onClick={() => setPicker({ swap: null })} disabled={loras.length >= cap}>
-        <Plus size={14} /> {loras.length >= cap ? t("This workflow takes {0}", { "0": (cap) }) : t("Add LoRA")}
+        <Plus size={14} /> {loras.length >= cap ? t('This workflow takes {n}', { n: cap }) : t("Add LoRA")}
       </button>
     </div>
   );

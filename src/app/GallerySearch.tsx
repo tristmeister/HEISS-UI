@@ -1,4 +1,4 @@
-import { t } from '../i18n/core.js';
+import { t, tn } from '../i18n/core.js';
 import { useLanguage } from '../i18n/react';
 import React from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
@@ -123,7 +123,7 @@ export function GallerySearchBar({ search, setSearch, count, open, setOpen, hidd
             enterKeyHint="search"
           />
           {active && typeof count === 'number' ? (
-            <span className="gallery-search-count" aria-live="polite" aria-label={`${count} ${count === 1 ? 'match' : 'matches'}`}>
+            <span className="gallery-search-count" aria-live="polite" aria-label={tn(count, '{n} match', '{n} matches')}>
               <AnimatedNumber value={count} />
             </span>
           ) : null}
@@ -161,9 +161,9 @@ export function SearchEmpty({ search, onClear, hiddenSpace = false }: { search: 
       <div className="empty stage-empty search-empty" aria-live="polite">
         <div className="stage-mark"><SearchMark className="stage-layer" star={onlyStars} /></div>
         <div className="stage-copy">
-          <h2>{onlyStars ? t("No favorites yet") : <>{t("Nothing matches “")}{words}”{search.favorites ? t(" in favorites") : ''}</>}</h2>
+          <h2>{onlyStars ? t("No favorites yet") : search.favorites ? t('Nothing matches “{query}” in favorites', { query: words }) : t('Nothing matches “{query}”', { query: words })}</h2>
           <p>{onlyStars
-            ? t("Star an image{0} and it shows up here.", { "0": (hiddenSpace ? t(" in Hidden") : t("")) })
+            ? (hiddenSpace ? t('Star an image in Hidden and it shows up here.') : t('Star an image and it shows up here.'))
             : t("Search covers prompts, models and LoRAs. Try fewer words.")}</p>
           <div className="empty-actions">
             <button type="button" className="reconnect-btn primary" onClick={onClear}><X size={13} /> {onlyStars ? t("Show everything") : t("Clear search")}</button>

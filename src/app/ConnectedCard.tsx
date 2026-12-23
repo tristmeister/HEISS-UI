@@ -1,3 +1,5 @@
+import { t } from '../i18n/core.js';
+import { useLanguage } from '../i18n/react';
 import React, { useEffect } from 'react';
 import { toast } from './toast';
 import { useCellGap } from './cells';
@@ -31,10 +33,11 @@ function ConnectedGlyph() {
 }
 
 export function ConnectedCard({ at, device }: { at: number; device?: string }) {
+  useLanguage();
   useEffect(() => {
     if (!at || at === played) return;
     played = at;
-    toast.success('ComfyUI connected', { id: 'comfy-connected', description: device || 'Ready to generate', glyph: <ConnectedGlyph />, duration: SHOW_MS });
+    toast.success(t('ComfyUI connected'), { id: 'comfy-connected', description: device || t('Ready to generate'), glyph: <ConnectedGlyph />, duration: SHOW_MS });
   }, [at, device]);
   return null;
 }

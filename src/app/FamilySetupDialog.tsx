@@ -1,5 +1,5 @@
-import { t } from '../i18n/core.js';
-import { useLanguage } from '../i18n/react';
+import { formatNumber, fromServer, msg, t } from '../i18n/core.js';
+import { rich, useLanguage } from '../i18n/react';
 import React from 'react';
 import { ArrowLeft, Check, Download, ExternalLink, Pause, RefreshCw } from 'lucide-react';
 import { Modal } from './Modal';
@@ -62,13 +62,14 @@ export function useFamilySetupRequests(onOpen: (request: Request) => void) {
 function formatBytes(bytes = 0) {
   if (!bytes) return '';
   const gb = bytes / 1e9;
-  return gb >= 1 ? `${gb.toFixed(gb >= 10 ? 0 : 1)} GB` : `${Math.max(1, Math.round(bytes / 1e6))} MB`;
+  const digits = gb >= 10 ? 0 : 1;
+  return gb >= 1 ? `${formatNumber(gb, { minimumFractionDigits: digits, maximumFractionDigits: digits })} GB` : `${formatNumber(Math.max(1, Math.round(bytes / 1e6)))} MB`;
 }
 
 const STEPS: Array<{ id: Step; label: string }> = [
   { id: 'comfy', label: 'ComfyUI' },
-  { id: 'files', label: 'Files' },
-  { id: 'ready', label: 'Ready' }
+  { id: 'files', label: msg('Files') },
+  { id: 'ready', label: msg('Ready') }
 ];
 
 function SetupSteps({ step }: { step: Step }) {
@@ -192,13 +193,13 @@ export function FamilySetupDialog({ family, profileId, open, onOpenChange, showT
     : failed ? 'error'
     : 'files';
 
-  const title = plan?.title || 'Model setup';
+  const title = plan?.title || t('Model setup');
   const name = plan?.profile?.displayName || title;
   const close = () => onOpenChange(false);
   const run = async (action: () => Promise<unknown>) => {
     setBusy(true);
     try { await action(); } catch (error) {
-      showToast(error instanceof Error ? error.message : 'That didn’t work.', 'error');
+      showToast(error instanceof Error ? fromServer(error.message) : t('That didn’t work.'), 'error');
     } finally {
       setBusy(false);
       reload();
@@ -208,17 +209,17 @@ export function FamilySetupDialog({ family, profileId, open, onOpenChange, showT
 
   /* ---------------------------------------------------------- Copy */
 
-  let heading = `Set up ${name}`;
+  let heading = t('Set up {name}', { name });
   let description: React.ReactNode = plan
     ? route === 'pack'
-      ? `This is the official ${title} folder. Its makers’ nodes load it, text encoder and VAE included.`
-      : `This is ${title} as single files. ComfyUI runs it on its own nodes, with a text encoder and VAE beside it.`
-    : 'Checking ComfyUI…';
-  if (plan && !plan.comfy.online) { heading = 'Waiting for ComfyUI'; description = 'Start ComfyUI to set this model up.'; }
+      ? t('This is the official {model} folder. Its makers’ nodes load it, text encoder and VAE included.', { model: title })
+      : t('This is {model} as single files. ComfyUI runs it on its own nodes, with a text encoder and VAE beside it.', { model: title })
+    : t('Checking ComfyUI…');
+  if (plan && !plan.comfy.online) { heading = t('Waiting for ComfyUI'); description = t('Start ComfyUI to set this model up.'); }
   else if (step === 'files') {
-    heading = downloading ? 'Downloading' : failed ? 'The download stopped' : 'Text encoder and VAE';
-    description = downloading ? `${name} is ready when these land. The download continues if you close this.` : `${title} reads your prompt with one and draws the pixels with the other.`;
-  } else if (step === 'ready') { heading = `${name} is ready`; description = 'Set up with the settings its makers use.'; }
+    heading = downloading ? t('Downloading') : failed ? t('The download stopped') : t('Text encoder and VAE');
+    description = downloading ? t('{name} is ready when these land. The download continues if you close this.', { name }) : t('{model} reads your prompt with one and draws the pixels with the other.', { model: title });
+  } else if (step === 'ready') { heading = t('{name} is ready', { name }); description = t('Set up with the settings its makers use.'); }
 
   /* ---------------------------------------------------------- Body */
 
@@ -230,7 +231,7 @@ export function FamilySetupDialog({ family, profileId, open, onOpenChange, showT
   if (!plan) {
     body = <Watcher>{t("Checking ComfyUI…")}</Watcher>;
   } else if (!plan.comfy.online) {
-    body = <Watcher lastChecked={checkedAt}>{t("Waiting for ComfyUI")}{comfyUrl ? <>{t("at")}{" "}<code>{comfyUrl.replace(/^https?:\/\//, '')}</code></> : null}</Watcher>;
+    body = <Watcher lastChecked={checkedAt}>{comfyUrl ? rich("Waiting for ComfyUI at <code>{address}</code>", { address: comfyUrl.replace(/^https?:\/\//, '') }) : t("Waiting for ComfyUI")}</Watcher>;
     footer = <>{footer}{recheck}</>;
   } else if (step === 'comfy') {
     const pack = plan.comfy.pack;
@@ -239,32 +240,34 @@ export function FamilySetupDialog({ family, profileId, open, onOpenChange, showT
         <div className="family-setup-file">
           <span className="family-setup-file-dot" aria-hidden="true"><Check size={11} strokeWidth={3} /></span>
           <div>
-            <strong>{name}{plan.profile?.variant ? <em>{plan.profile.variant}</em> : null}</strong>
+            <strong>{name}{plan.profile?.variant ? <em>{fromServer(plan.profile.variant)}</em> : null}</strong>
             <code>{plan.profile?.model}</code>
           </div>
-          <span className="family-setup-file-route">{route === 'pack' ? t("{0} nodes", { "0": (pack?.name) }) : t("ComfyUI’s own nodes")}</span>
+          <span className="family-setup-file-route">{route === 'pack' ? t("{pack} nodes", { pack: pack?.name }) : t("ComfyUI’s own nodes")}</span>
         </div>
         {route === 'native' && !plan.comfy.native ? (
           <>
             <div className="upscale-callout family-setup-gap">
-              <strong>Update ComfyUI to 0.42 or newer</strong>
-              <span>{title} runs on ComfyUI 0.42 and newer{plan.comfy.version ? `. This one is ${plan.comfy.version}` : ''}. Update it, then restart it.</span>
+              <strong>{t("Update ComfyUI to 0.42 or newer")}</strong>
+              <span>{plan.comfy.version
+                ? t("{model} runs on ComfyUI 0.42 and newer. This one is {version}. Update it, then restart it.", { model: title, version: plan.comfy.version })
+                : t("{model} runs on ComfyUI 0.42 and newer. Update it, then restart it.", { model: title })}</span>
             </div>
-            <p className="upscale-fine">{t("Or use the official model folder in")}{" "}<code>models/diffusers</code>{t("with its makers’ nodes, which run on the ComfyUI you have.")}{" "}<a href={plan.page} target="_blank" rel="noreferrer">{t("How")}{" "}<ExternalLink size={11} /></a></p>
-            <Watcher lastChecked={checkedAt}>{t("Waiting for ComfyUI to know")}{" "}{title}…</Watcher>
+            <p className="upscale-fine">{rich("Or use the official model folder in <code>models/diffusers</code> with its makers’ nodes, which run on the ComfyUI you have. <a>How</a>", { a: (text) => <a href={plan.page} target="_blank" rel="noreferrer">{text} <ExternalLink size={11} /></a> })}</p>
+            <Watcher lastChecked={checkedAt}>{t("Waiting for ComfyUI to know {model}…", { model: title })}</Watcher>
           </>
         ) : route === 'pack' && pack && !pack.loaded && pack.part?.nodePack ? (
           <div className="family-setup-gap">
-            <NodeInstall pack={pack.part.nodePack} plan={pack.part.install} autoInstall={pack.part.autoInstall} showToast={showToast} onRestarted={() => reload()} afterRestart={t("{0} is ready after that.", { "0": (name) })} />
-            <Watcher lastChecked={checkedAt}>{t("Waiting for the")}{" "}{pack.name}{t("nodes…")}</Watcher>
+            <NodeInstall pack={pack.part.nodePack} plan={pack.part.install} autoInstall={pack.part.autoInstall} showToast={showToast} onRestarted={() => reload()} afterRestart={t("{name} is ready after that.", { name })} />
+            <Watcher lastChecked={checkedAt}>{t("Waiting for the {pack} nodes…", { pack: pack.name })}</Watcher>
           </div>
         ) : route === 'pack' && pack && !pack.ready ? (
           <div className="upscale-callout family-setup-gap">
             <strong>{t("Update ComfyUI")}</strong>
-            <span>{t("The")}{" "}{pack.name}{t("nodes are in, but this ComfyUI lacks the layer skip node they sample with. Version 0.38 or newer has it.")}</span>
+            <span>{t("The {pack} nodes are in, but this ComfyUI lacks the layer skip node they sample with. Version 0.38 or newer has it.", { pack: pack.name })}</span>
           </div>
         ) : (
-          <p className="family-setup-ok family-setup-gap"><Check size={13} strokeWidth={2.6} aria-hidden="true" /> {route === 'native' ? t("This ComfyUI runs {0} on its own.", { "0": (title) }) : t("The {0} nodes are in.", { "0": (pack?.name) })}</p>
+          <p className="family-setup-ok family-setup-gap"><Check size={13} strokeWidth={2.6} aria-hidden="true" /> {route === 'native' ? t("This ComfyUI runs {model} on its own.", { model: title }) : t("The {pack} nodes are in.", { pack: pack?.name })}</p>
         )}
       </>
     );
@@ -282,7 +285,7 @@ export function FamilySetupDialog({ family, profileId, open, onOpenChange, showT
           <div className="upscale-meter">
             <strong>{Math.floor(progress * 100)}<small>%</small></strong>
             <div>
-              <span>{formatBytes(totals.received) || t("0 MB")}{t("of")}{" "}{formatBytes(totals.total)}</span>
+              <span>{t("{received} of {total}", { received: formatBytes(totals.received) || '0 MB', total: formatBytes(totals.total) })}</span>
               <span>{totals.speed > 0 ? `${formatBytes(totals.speed)}/s · ${formatEta((totals.total - totals.received) / totals.speed)}` : t("Connecting to Hugging Face")}</span>
             </div>
           </div>
@@ -296,7 +299,7 @@ export function FamilySetupDialog({ family, profileId, open, onOpenChange, showT
             return (
               <li key={row.part} className={cn(done && 'is-done')}>
                 <div>
-                  <strong>{row.label}<em>{row.part === 'encoder' ? t("reads your prompt") : t("draws the pixels")}</em></strong>
+                  <strong>{fromServer(row.label)}<em>{row.part === 'encoder' ? t("reads your prompt") : t("draws the pixels")}</em></strong>
                   {state === 'downloading' || state === 'paused' ? <CellBar value={value} /> : <code>{row.have || row.download?.file}</code>}
                 </div>
                 <span>
@@ -310,9 +313,9 @@ export function FamilySetupDialog({ family, profileId, open, onOpenChange, showT
             );
           })}
         </ul>
-        {!admin ? <p className="upscale-fine">{t("Files download on the computer running HEISS UI. Set")}{" "}{title}{t("up there.")}</p>
+        {!admin ? <p className="upscale-fine">{t("Files download on the computer running HEISS UI. Set {model} up there.", { model: title })}</p>
           : plan.local === false ? <p className="upscale-fine">{t("ComfyUI runs on another computer. Put these files in its model folders there.")}</p>
-          : short ? <p className="upscale-fine is-warn">{t("These need")}{" "}{formatBytes(remaining)}{t("and the disk has")}{" "}{formatBytes(space?.free)}{t("free.")}</p>
+          : short ? <p className="upscale-fine is-warn">{t("These need {size} and the disk has {free} free.", { size: formatBytes(remaining), free: formatBytes(space?.free) })}</p>
           : null}
         {!pending.length && !moving.length ? <Watcher lastChecked={checkedAt}>{t("Waiting for ComfyUI to list the files…")}</Watcher> : null}
       </>
@@ -337,15 +340,15 @@ export function FamilySetupDialog({ family, profileId, open, onOpenChange, showT
       <div className="family-setup-ready">
         <div>
           <strong>{name}</strong>
-          <span>{route === 'pack' ? t("Through the {0} nodes, skipping layer 22 on the negative pass", { "0": (plan.comfy.pack?.name) }) : t("On ComfyUI’s own nodes")}{t("· 50 steps · CFG 3 · 1024 × 1024")}</span>
+          <span>{route === 'pack' ? t("Through the {pack} nodes, skipping layer 22 on the negative pass · 50 steps · CFG 3 · 1024 × 1024", { pack: plan.comfy.pack?.name }) : t("On ComfyUI’s own nodes · 50 steps · CFG 3 · 1024 × 1024")}</span>
         </div>
-        <p>{t("Put words you want in the picture in quotes, like")}{" "}<q>{t("a café sign that reads “Open late”")}</q>.</p>
+        <p>{rich("Put words you want in the picture in quotes, like {example}.", { example: <q>a café sign that reads “Open late”</q> /* i18n-ignore: a prompt */ })}</p>
       </div>
     );
     footer = (
       <>
         <button className="btn is-ghost" onClick={close}>{t("Close")}</button>
-        <button className="btn is-primary" disabled={!plan.profile} onClick={() => { if (plan.profile) onUse(plan.profile.id); close(); }}><Check size={14} />{t("Use")}{" "}{title}</button>
+        <button className="btn is-primary" disabled={!plan.profile} onClick={() => { if (plan.profile) onUse(plan.profile.id); close(); }}><Check size={14} />{t("Use {name}", { name: title })}</button>
       </>
     );
   }

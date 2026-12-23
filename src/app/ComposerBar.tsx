@@ -1,4 +1,4 @@
-import { t } from '../i18n/core.js';
+import { t, tn } from '../i18n/core.js';
 import { useLanguage } from '../i18n/react';
 import React from 'react';
 import { ArrowUp, Dices, EyeOff, ChevronUp, CircleDotDashed, History, Images, Layers, RefreshCw, SlidersHorizontal, X } from 'lucide-react';
@@ -161,7 +161,6 @@ const generateButtonSpring = { type: "spring" as const, stiffness: 520, damping:
  */
 type GenerateButtonPassthrough = Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "children" | "className" | "disabled" | "onClick" | "aria-label" | "type" | "style" | "onAnimationStart" | "onDrag" | "onDragStart" | "onDragEnd">;
 function GenerateButton({ children, className, disabled, blocked, busy, onClick, "aria-label": ariaLabel, ref, ...rest }: GenerateButtonPassthrough & { children: React.ReactNode; className?: string; disabled?: boolean; blocked?: boolean; busy?: boolean; onClick?: React.MouseEventHandler<HTMLButtonElement>; "aria-label"?: string; ref?: React.Ref<HTMLButtonElement> }) {
-  useLanguage();
   const prefersReducedMotion = useReducedMotion();
   const inert = disabled || blocked;
   return (
@@ -310,7 +309,7 @@ export function ComposerBar(props: ComposerBarProps) {
   /* Every control is a function of its density, so the drawer can render the
      same control at full size while the bar shows a demoted copy. */
   const workflowPicker = (density: ControlDensity) => models
-    ? <ModelPicker value={model} profiles={modelProfiles} showInpaint={showInpaint} onChange={chooseModel} menu={modelMenu} compact badges={profileBadges} density={density} onFindModels={comfyOffline ? undefined : onFindModels} onGetModels={comfyOffline ? undefined : onGetModels} strayCount={strayModelCount} emptyHint={comfyOffline ? "Start ComfyUI to see your models." : strayModelCount ? "Some models are in a folder ComfyUI doesn’t read." : "No usable models in ComfyUI yet. Add one to its models folder, or find yours."} />
+    ? <ModelPicker value={model} profiles={modelProfiles} showInpaint={showInpaint} onChange={chooseModel} menu={modelMenu} compact badges={profileBadges} density={density} onFindModels={comfyOffline ? undefined : onFindModels} onGetModels={comfyOffline ? undefined : onGetModels} strayCount={strayModelCount} emptyHint={comfyOffline ? t("Start ComfyUI to see your models.") : strayModelCount ? t("Some models are in a folder ComfyUI doesn’t read.") : t("No usable models in ComfyUI yet. Add one to its models folder, or find yours.")} />
     : comfyOffline ? null : <Skeleton className="composer-skeleton" />;
 
   const aspectPicker = (density: ControlDensity) => aspectLocked ? null : (
@@ -348,12 +347,12 @@ export function ComposerBar(props: ComposerBarProps) {
   ) : null;
 
   const loraPill = (density: ControlDensity) => loraActiveCount ? (
-    <Tip content={t("{0} LoRA{1} active. Click to edit", { "0": (loraActiveCount), "1": (loraActiveCount === 1 ? t("") : t("s")) })}>
-      <button type="button" className={cn("lora-pill", density !== "full" && `is-density-${density}`)} onClick={onOpenLoras} aria-label={t("{0} LoRA{1} active, edit LoRAs", { "0": (loraActiveCount), "1": (loraActiveCount === 1 ? t("") : t("s")) })}>
+    <Tip content={tn(loraActiveCount, "{n} LoRA active. Click to edit", "{n} LoRAs active. Click to edit")}>
+      <button type="button" className={cn("lora-pill", density !== "full" && `is-density-${density}`)} onClick={onOpenLoras} aria-label={tn(loraActiveCount, "{n} LoRA active, edit LoRAs", "{n} LoRAs active, edit LoRAs")}>
         {/* "2 LoRAs" where there's room; the icon and the count where there isn't. */}
         {density === "full" ? null : <Layers size={13} />}
         <AnimatedNumber value={loraActiveCount} />
-        {density === "full" ? <span className="lora-pill-word">{loraActiveCount === 1 ? t("LoRA") : t("LoRAs")}</span> : null}
+        {density === "full" ? <span className="lora-pill-word">{loraActiveCount === 1 ? "LoRA" : "LoRAs"}</span> : null}
       </button>
     </Tip>
   ) : null;
@@ -361,11 +360,11 @@ export function ComposerBar(props: ComposerBarProps) {
   const privateToggle = (density: ControlDensity) => hiddenSpace ? <HiddenChip density={density} /> : null;
 
   const CONTROLS: Array<[ControlId, string, (density: ControlDensity) => React.ReactNode]> = [
-    ["workflow", "Model", workflowPicker],
-    ["private", "Hidden", privateToggle],
-    ["aspect", "Aspect ratio", aspectPicker],
-    ["steps", "Steps", stepsPicker],
-    ["variants", "Images", variantsPicker],
+    ["workflow", t("Model"), workflowPicker],
+    ["private", t("Hidden"), privateToggle],
+    ["aspect", t("Aspect ratio"), aspectPicker],
+    ["steps", t("Steps"), stepsPicker],
+    ["variants", t("Images"), variantsPicker],
     ["lora", "LoRA", loraPill]
   ];
 
@@ -436,8 +435,8 @@ export function ComposerBar(props: ComposerBarProps) {
           ) : null}
           {inline("private", privateToggle)}
           {pinnedSeed.trim() && onRandomSeed ? (
-            <Tip content={t("Every run uses seed {0}. Click for a random seed.", { "0": (pinnedSeed.trim()) })}>
-              <button type="button" className="seed-chip" aria-label={t("Seed {0} is fixed. Use a random seed", { "0": (pinnedSeed.trim()) })} onClick={onRandomSeed}>
+            <Tip content={t("Every run uses seed {seed}. Click for a random seed.", { seed: pinnedSeed.trim() })}>
+              <button type="button" className="seed-chip" aria-label={t("Seed {seed} is fixed. Use a random seed", { seed: pinnedSeed.trim() })} onClick={onRandomSeed}>
                 <Dices size={14} />
                 <span>{pinnedSeed.trim()}</span>
               </button>
@@ -445,8 +444,8 @@ export function ComposerBar(props: ComposerBarProps) {
           ) : null}
           {/* A video takes minutes; once this machine has run one like it, say how long, before it starts. */}
           {mode === "video" && generationEstimate?.ms && generationEstimate.ms >= 60_000 ? (
-            <Tip content={t("From your last runs of this model at this size{0}", { "0": (generationEstimate.queueMs && generationEstimate.queueMs > 5000 ? `, after ${formatAbout(generationEstimate.queueMs)} of queue` : t("")) })}>
-              <span className="composer-estimate">{t("Usually")}{" "}{formatAbout(generationEstimate.ms)}{t("here")}</span>
+            <Tip content={generationEstimate.queueMs && generationEstimate.queueMs > 5000 ? t("From your last runs of this model at this size, after {time} of queue", { time: formatAbout(generationEstimate.queueMs) }) : t("From your last runs of this model at this size")}>
+              <span className="composer-estimate">{t("Usually {time} here", { time: formatAbout(generationEstimate.ms) })}</span>
             </Tip>
           ) : null}
         </div>
@@ -472,7 +471,7 @@ export function ComposerBar(props: ComposerBarProps) {
             </Tip>
           ) : null}
         </div>
-        <Tip content={comfyRestarting ? t("ComfyUI is restarting. Back in a few seconds.") : comfyOffline ? t("ComfyUI is offline. Click to check again.") : generateDisabledReason || `${mode === "image" ? `Generate ${displayCount} image${displayCount === 1 ? "" : "s"}` : "Generate video"}${estimatePhrase(generationEstimate) ? ` · ${estimatePhrase(generationEstimate)}` : ""}${generateKey ? ` · ${generateKey}` : ""}`}>
+        <Tip content={comfyRestarting ? t("ComfyUI is restarting. Back in a few seconds.") : comfyOffline ? t("ComfyUI is offline. Click to check again.") : generateDisabledReason || [mode === "image" ? tn(displayCount, "Generate {n} image", "Generate {n} images") : t("Generate video"), estimatePhrase(generationEstimate), generateKey].filter(Boolean).join(" · ")}>
           <GenerateButton
             className={cn("generate", Boolean(runningCount) && !comfyOffline && !comfyRestarting && "is-working", comfyRestarting ? "is-restarting" : comfyOffline && "is-offline")}
             onClick={comfyRestarting ? undefined : comfyOffline ? refreshComfyStatus : generate}

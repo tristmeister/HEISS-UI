@@ -1,5 +1,5 @@
-import { t } from '../i18n/core.js';
-import { useLanguage } from '../i18n/react';
+import { fromServer, locale, t, tn } from '../i18n/core.js';
+import { rich, useLanguage } from '../i18n/react';
 import React from 'react';
 import { Download, Fingerprint, KeyRound, LockKeyhole, Trash2 } from 'lucide-react';
 import { BetaTag } from './components';
@@ -15,7 +15,21 @@ import type { ShowToast } from './toast';
 function when(value?: string) {
   if (!value) return "";
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: date.getFullYear() === new Date().getFullYear() ? undefined : "numeric" });
+  return Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString(locale(), { month: "short", day: "numeric", year: date.getFullYear() === new Date().getFullYear() ? undefined : "numeric" });
+}
+
+/** What a passkey is tied to and when it was added and last used, as far as that's known. */
+function passkeyLine(passkey: { kind?: string; createdAt?: string; lastUsedAt?: string }) {
+  const added = when(passkey.createdAt);
+  const used = when(passkey.lastUsedAt);
+  if (passkey.kind === "device") {
+    if (added && used) return t("Tied to this browser, added {added}, last used {used}", { added, used });
+    if (added) return t("Tied to this browser, added {added}", { added });
+    return used ? t("Tied to this browser, last used {used}", { used }) : t("Tied to this browser");
+  }
+  if (added && used) return t("Added {added}, last used {used}", { added, used });
+  if (added) return t("Added {added}", { added });
+  return used ? t("Last used {used}", { used }) : "";
 }
 
 /**
@@ -59,15 +73,15 @@ export function HiddenSettings({ hidden, prefs, setPrefs, showToast, confirmActi
     try {
       await hidden.addBiometric();
     } catch (error) {
-      if (!passkeyCancelled(error)) showToast(error instanceof PasskeyWithoutSecretError ? `This browser can’t unlock Hidden with ${label}.` : error instanceof Error ? error.message : `Couldn’t add ${label}`, "error");
+      if (!passkeyCancelled(error)) showToast(error instanceof PasskeyWithoutSecretError ? t("This browser can’t unlock Hidden with {method}.", { method: label }) : error instanceof Error ? fromServer(error.message) : t("Couldn’t add {method}", { method: label }), "error");
     } finally {
       setBusy("");
     }
   };
 
-  const removeBiometric = async (id: string, name: string) => {
-    if (!await confirmAction({ title: t("Remove {0}?", { "0": (name) }), description: t("It can’t unlock Hidden after this. The passkey stays in your password manager until you delete it there."), action: t("Remove"), destructive: true })) return;
-    await hidden.removeBiometric(id).catch((error) => showToast(error instanceof Error ? error.message : "Couldn’t remove the passkey", "error"));
+  const removeBiometric = async (id: string, name?: string) => {
+    if (!await confirmAction({ title: name ? t("Remove {name}?", { name }) : t("Remove this passkey?"), description: t("It can’t unlock Hidden after this. The passkey stays in your password manager until you delete it there."), action: t("Remove"), destructive: true })) return;
+    await hidden.removeBiometric(id).catch((error) => showToast(error instanceof Error ? fromServer(error.message) : t("Couldn’t remove the passkey"), "error"));
   };
 
   const savePassword = async () => {
@@ -79,7 +93,7 @@ export function HiddenSettings({ hidden, prefs, setPrefs, showToast, confirmActi
       setChanging(false);
       showToast(t("Password changed"), "success");
     } catch (error) {
-      showToast(error instanceof Error ? error.message : "Couldn’t change the password", "error");
+      showToast(error instanceof Error ? fromServer(error.message) : t("Couldn’t change the password"), "error");
     } finally {
       setBusy("");
     }
@@ -91,17 +105,17 @@ export function HiddenSettings({ hidden, prefs, setPrefs, showToast, confirmActi
       await hidden.erase();
       showToast(t("Hidden erased"), "removed");
     } catch (error) {
-      showToast(error instanceof Error ? error.message : "Couldn’t erase Hidden", "error");
+      showToast(error instanceof Error ? fromServer(error.message) : t("Couldn’t erase Hidden"), "error");
     }
   };
 
   const passkeys = status?.passkeys || [];
   const canSavePassword = password.length >= 8 && password === confirmPassword && busy !== "password";
-  const passwordHint = !password ? "At least 8 characters. A forgotten password can’t be recovered."
-    : password.length < 8 ? `${8 - password.length} more character${8 - password.length === 1 ? "" : "s"}.`
-    : confirmPassword && confirmPassword !== password ? "The two don’t match yet."
-    : !confirmPassword ? "Type it again."
-    : passwordStrength(password) > 0.6 ? "Strong enough." : "It works, but a longer one is safer.";
+  const passwordHint = !password ? t("At least 8 characters. A forgotten password can’t be recovered.")
+    : password.length < 8 ? tn(8 - password.length, "{n} more character.", "{n} more characters.")
+    : confirmPassword && confirmPassword !== password ? t("The two don’t match yet.")
+    : !confirmPassword ? t("Type it again.")
+    : passwordStrength(password) > 0.6 ? t("Strong enough.") : t("It works, but a longer one is safer.");
 
   return (
     <>
@@ -116,7 +130,9 @@ export function HiddenSettings({ hidden, prefs, setPrefs, showToast, confirmActi
         </Row>
       </Group>
 
-      <Group title={t("Unlock methods")} note={support && !support.available ? <>{support.reason}{support.localhostUrl ? <>{t("Open")}{" "}<a href={support.localhostUrl}>{support.localhostUrl.replace(/^https?:\/\//, "")}</a>{t("to add it.")}</> : null}</> : undefined}>
+      <Group title={t("Unlock methods")} note={support && !support.available ? support.localhostUrl
+        ? rich("{reason} Open <a>{address}</a> to add it.", { reason: fromServer(support.reason), address: support.localhostUrl.replace(/^https?:\/\//, ""), a: (text) => <a href={support.localhostUrl}>{text}</a> })
+        : fromServer(support.reason) : undefined}>
         <Row label={<span className="hidden-way"><KeyRound size={14} />{t("Password")}</span>} description={atComputer ? t("Works on any signed-in device.") : t("Works on any signed-in device. Change it on the computer running HEISS UI.")} stacked={changing}>
           {changing ? (
             <form className="set-inline-form is-password" onSubmit={(event) => { event.preventDefault(); if (canSavePassword) savePassword(); }}>
@@ -130,13 +146,13 @@ export function HiddenSettings({ hidden, prefs, setPrefs, showToast, confirmActi
           ) : <button className="btn" disabled={!unlocked || !atComputer} onClick={() => setChanging(true)}>{t("Change")}</button>}
         </Row>
         {passkeys.map((passkey) => (
-          <Row key={passkey.id} label={<span className="hidden-way"><Fingerprint size={14} /> {passkey.name || t("Passkey")}<BetaTag /></span>} description={unlocked ? [passkey.kind === "device" ? "Tied to this browser" : "", passkey.createdAt ? `added ${when(passkey.createdAt)}` : "", passkey.lastUsedAt ? `last used ${when(passkey.lastUsedAt)}` : ""].filter(Boolean).join(", ").replace(/^a/, "A") : undefined}>
-            <button className="btn is-ghost" aria-label={t("Remove {0}", { "0": (passkey.name || "passkey") })} disabled={!unlocked} onClick={() => removeBiometric(passkey.id, passkey.name || "this passkey")}><Trash2 size={14} /></button>
+          <Row key={passkey.id} label={<span className="hidden-way"><Fingerprint size={14} /> {t(passkey.name || "Passkey")}<BetaTag /></span>} description={unlocked ? passkeyLine(passkey) : undefined}>
+            <button className="btn is-ghost" aria-label={passkey.name ? t("Remove {name}", { name: t(passkey.name) }) : t("Remove passkey")} disabled={!unlocked} onClick={() => removeBiometric(passkey.id, passkey.name && t(passkey.name))}><Trash2 size={14} /></button>
           </Row>
         ))}
         {support?.available ? (
           <Row label={<span className="hidden-way"><Fingerprint size={14} /> {passkeys.length ? t("Add another") : label}<BetaTag /></span>} description={passkeys.length ? t("Another device, or your phone.") : t("Unlock without typing.")}>
-            <button className="btn" disabled={!unlocked || busy === "passkey"} onClick={addBiometric}>{busy === "passkey" ? t("Waiting…") : t("Add {0}", { "0": (passkeys.length ? t("passkey") : label) })}</button>
+            <button className="btn" disabled={!unlocked || busy === "passkey"} onClick={addBiometric}>{busy === "passkey" ? t("Waiting…") : passkeys.length ? t("Add passkey") : t("Add {method}", { method: label })}</button>
           </Row>
         ) : null}
       </Group>

@@ -81,7 +81,6 @@ export function ActivityColumn({ activities, onHeight }: {
   activities: Array<Activity | null | undefined | false>;
   onHeight?: (height: number) => void;
 }) {
-  useLanguage();
   const observer = useRef<ResizeObserver | null>(null);
   const report = useRef(onHeight);
   report.current = onHeight;

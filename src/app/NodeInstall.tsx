@@ -1,5 +1,5 @@
-import { t } from '../i18n/core.js';
-import { useLanguage } from '../i18n/react';
+import { fromServer, t } from '../i18n/core.js';
+import { rich, useLanguage } from '../i18n/react';
 import React, { useEffect, useState } from 'react';
 import { Check, Download, RotateCw } from 'lucide-react';
 import { ComfyRestart, managerMajor, useComfyManager } from './ComfyRestart';
@@ -31,6 +31,9 @@ export function CopyRow({ text, label, block, showToast }: { text: string; label
   );
 }
 
+/** The install ended without the server saying why. */
+const stoppedPlainly = 'no reason given';
+
 /** A command per shell (Terminal, or PowerShell and Command Prompt on Windows), with a switch between them. */
 export function ShellCommand({ plan, showToast }: { plan: ShellPlan; showToast: ShowToast }) {
   useLanguage();
@@ -42,11 +45,11 @@ export function ShellCommand({ plan, showToast }: { plan: ShellPlan; showToast: 
       {plan.commands.length > 1 ? (
         <div className="upscale-routes is-small" role="tablist" aria-label={t("Shell")}>
           {plan.commands.map((item, i) => (
-            <button key={item.shell} type="button" role="tab" aria-selected={item === shell} className={cn(item === shell && 'is-active')} onClick={() => setIndex(i)}>{item.label}</button>
+            <button key={item.shell} type="button" role="tab" aria-selected={item === shell} className={cn(item === shell && 'is-active')} onClick={() => setIndex(i)}>{fromServer(item.label)}</button>
           ))}
         </div>
       ) : null}
-      <CopyRow text={shell.command} label={t("Copy the {0} command", { "0": (shell.label) })} block showToast={showToast} />
+      <CopyRow text={shell.command} label={t("Copy the {shell} command", { shell: fromServer(shell.label) })} block showToast={showToast} />
     </>
   );
 }
@@ -90,7 +93,7 @@ function QuickInstall({ pack, onDone, showToast, onRestarted, afterRestart }: {
         : { method: 'POST' });
       await follow(install);
     } catch (error) {
-      showToast(error instanceof Error ? error.message : 'Couldn’t start the install', 'error');
+      showToast(error instanceof Error ? fromServer(error.message) : t("Couldn’t start the install"), 'error');
     }
   };
   // Where the code comes from, and which version: it runs inside ComfyUI once installed.
@@ -101,10 +104,10 @@ function QuickInstall({ pack, onDone, showToast, onRestarted, afterRestart }: {
   if (state?.status === 'blocked') {
     return (
       <div className="node-quick" role="alert">
-        <p className="upscale-fine is-warn">{state.error}</p>
+        <p className="upscale-fine is-warn">{fromServer(state.error)}</p>
         <p className="upscale-fine">{state.canOverride
-          ? <>{t("You can install")}{" "}{pack.name}{t("with ComfyUI’s own Python instead. It’s third-party code from")}{" "}{source || t("GitHub")}{t("and runs inside ComfyUI.")}</>
-          : <>{t("Lower Manager’s security level if you trust")}{" "}{pack.name}{t(", or install it yourself below.")}</>}</p>
+          ? t("You can install {pack} with ComfyUI’s own Python instead. It’s third-party code from {source} and runs inside ComfyUI.", { pack: pack.name, source: source || 'GitHub' })
+          : t("Lower Manager’s security level if you trust {pack}, or install it yourself below.", { pack: pack.name })}</p>
         {state.canOverride ? <button type="button" className="btn" onClick={() => start(true)}><Download size={14} />{t("Install anyway")}</button> : null}
       </div>
     );
@@ -112,7 +115,7 @@ function QuickInstall({ pack, onDone, showToast, onRestarted, afterRestart }: {
   if (state?.status === 'done') {
     return (
       <div className="node-quick is-done" role="status">
-        <p><Check size={13} strokeWidth={3} /><span>{pack.name}{t("is installed.")}{" "}<strong>{t("Restart ComfyUI")}</strong>{t("to load it.")}{afterRestart ? ` ${afterRestart}` : ''}</span></p>
+        <p><Check size={13} strokeWidth={3} /><span>{rich("{pack} is installed. <strong>Restart ComfyUI</strong> to load it.", { pack: pack.name })}{afterRestart ? ` ${afterRestart}` : ''}</span></p>
         <ComfyRestart compact className="upscale-restart" onBack={onRestarted} />
       </div>
     );
@@ -122,12 +125,12 @@ function QuickInstall({ pack, onDone, showToast, onRestarted, afterRestart }: {
     <div className="node-quick">
       <button type="button" className="btn is-primary" onClick={() => start()} disabled={running}>
         {running ? <RotateCw size={14} className="is-spinning" /> : <Download size={14} />}
-        {running ? state.step || t("Installing…") : state?.status === 'error' ? t("Try again") : t("Install {0}", { "0": (pack.name) })}
+        {running ? fromServer(state.step) || t("Installing…") : state?.status === 'error' ? t("Try again") : t("Install {pack}", { pack: pack.name })}
         {running ? null : <BetaTag />}
       </button>
-      {running ? <p className="upscale-fine">{state.route === 'manager' ? t("Installing through ComfyUI-Manager. ") : t("Installing with ComfyUI’s own Python. ")}{t("It can take a few minutes.")}</p> : null}
-      {!running && source ? <p className="upscale-fine">{t("Third-party code from")}{" "}{source}{t(", run inside ComfyUI.")}</p> : null}
-      {state?.status === 'error' ? <p className="upscale-fine is-warn">{state.error}</p> : null}
+      {running ? <p className="upscale-fine">{state.route === 'manager' ? t("Installing through ComfyUI-Manager. It can take a few minutes.") : t("Installing with ComfyUI’s own Python. It can take a few minutes.")}</p> : null}
+      {!running && source ? <p className="upscale-fine">{t("Third-party code from {source}, run inside ComfyUI.", { source })}</p> : null}
+      {state?.status === 'error' ? <p className="upscale-fine is-warn">{fromServer(state.error)}</p> : null}
     </div>
   );
 }
@@ -172,7 +175,7 @@ export function NodeInstall({ pack, plan, managerHint, autoInstall, showToast, o
   if (canQuick && !manual && !quickError) {
     return (
       <div className="node-install">
-        <QuickInstall pack={pack as NodePackInfo & { id: string }} showToast={showToast} onRestarted={onRestarted} afterRestart={afterRestart} onDone={(state) => { if (state?.status === 'error') setQuickError(state.error || 'The install stopped.'); if (state?.status === 'done') setInstalled(true); }} />
+        <QuickInstall pack={pack as NodePackInfo & { id: string }} showToast={showToast} onRestarted={onRestarted} afterRestart={afterRestart} onDone={(state) => { if (state?.status === 'error') setQuickError(state.error || stoppedPlainly); if (state?.status === 'done') setInstalled(true); }} />
         {installed ? null : <button type="button" className="comfy-restart-link node-install-manual" onClick={() => setManual(true)}>{t("Install it yourself instead")}</button>}
       </div>
     );
@@ -181,18 +184,18 @@ export function NodeInstall({ pack, plan, managerHint, autoInstall, showToast, o
     <li>
       <span className="upscale-step-n">{n}</span>
       <div>
-        <strong>{t("Restart ComfyUI")}</strong>{t("once it finishes.")}{" "}{afterRestart}
+        {rich("<strong>Restart ComfyUI</strong> once it finishes.")} {afterRestart}
         <ComfyRestart compact className="upscale-restart" onBack={onRestarted} />
       </div>
     </li>
   );
   return (
     <div className="node-install">
-      {quickError && !manual ? <p className="upscale-fine is-warn">{t("The install stopped.")}{" "}{quickError}{t("Install it yourself below.")}</p> : null}
+      {quickError && !manual ? <p className="upscale-fine is-warn">{quickError === stoppedPlainly ? t('The install stopped. Install it yourself below.') : t("The install stopped. {error} Install it yourself below.", { error: fromServer(quickError) })}</p> : null}
       <div className="upscale-routes" role="tablist" aria-label={t("How to install")}>
         {(['manager', 'terminal'] as const).map((value) => (
           <button key={value} type="button" role="tab" aria-selected={route === value} className={cn(route === value && 'is-active')} onClick={() => setRoute(value)}>
-            {value === 'manager' ? t("ComfyUI-Manager") : t("Terminal")}
+            {value === 'manager' ? 'ComfyUI-Manager' : t("Terminal")}
             {value === 'manager' && !hasManager ? <span className="upscale-route-tag">{t("Off")}</span> : null}
           </button>
         ))}
@@ -204,20 +207,20 @@ export function NodeInstall({ pack, plan, managerHint, autoInstall, showToast, o
             <div>
               {managerV4
                 ? pack.search
-                  ? <>{t("In ComfyUI, open")}{" "}<strong>{t("Manager")}</strong>{t(", search the node list for")}{" "}<strong>{pack.search}</strong>{t("and install it.")}</>
-                  : <>{t("ComfyUI-Manager")}{" "}{manager?.version}{t("can’t install from a Git URL in its main view, and")}{" "}{pack.name}{t("isn’t in its list. Use the")}{" "}<strong>{t("Terminal")}</strong>{t("tab instead.")}</>
+                  ? rich("In ComfyUI, open <strong>Manager</strong>, search the node list for <strong>{name}</strong> and install it.", { name: pack.search })
+                  : rich("ComfyUI-Manager {version} can’t install from a Git URL in its main view, and {pack} isn’t in its list. Use the <strong>Terminal</strong> tab instead.", { version: manager?.version, pack: pack.name })
                 : pack.subdir && pack.search
                   // A pack inside a bigger repository can't come in by Git URL: only its own folder belongs in custom_nodes.
-                  ? <>{t("In ComfyUI, open")}{" "}<strong>{t("Manager")}</strong>{t(", search the node list for")}{" "}<strong>{pack.search}</strong>{t("and install it.")}</>
-                  : <>{t("In ComfyUI, open")}{" "}<strong>{t("Manager")}</strong>{t("and choose")}{" "}<strong>{t("Install via Git URL")}</strong>.{pack.search ? <>{t("Searching the node list for")}{" "}<strong>{pack.search}</strong>{t("works too.")}</> : null}</>}
-              {pack.note ? <p className="upscale-fine">{pack.note}</p> : null}
-              {!hasManager ? <p className="upscale-fine">{t("ComfyUI-Manager is off. Start ComfyUI with")}{" "}<code>--enable-manager</code>{t(", or use the terminal.")}</p> : null}
+                  ? rich("In ComfyUI, open <strong>Manager</strong>, search the node list for <strong>{name}</strong> and install it.", { name: pack.search })
+                  : <>{rich("In ComfyUI, open <strong>Manager</strong> and choose <strong>Install via Git URL</strong>.")}{pack.search ? <> {rich("Searching the node list for <strong>{name}</strong> works too.", { name: pack.search })}</> : null}</>}
+              {pack.note ? <p className="upscale-fine">{fromServer(pack.note)}</p> : null}
+              {!hasManager ? <p className="upscale-fine">{rich("ComfyUI-Manager is off. Start ComfyUI with <code>--enable-manager</code>, or use the terminal.")}</p> : null}
             </div>
           </li>
           {managerV4 || pack.subdir ? null : (
             <li>
               <span className="upscale-step-n">2</span>
-              <div>{t("Paste the")}{" "}{pack.name}{t("repository:")}<CopyRow text={pack.repository} label={t("Copy the repository URL")} showToast={showToast} />
+              <div>{t("Paste the {pack} repository:", { pack: pack.name })}<CopyRow text={pack.repository} label={t("Copy the repository URL")} showToast={showToast} />
               </div>
             </li>
           )}
@@ -229,13 +232,19 @@ export function NodeInstall({ pack, plan, managerHint, autoInstall, showToast, o
             <span className="upscale-step-n">1</span>
             <div>
               {plan?.cloned
-                ? <>{t("The")}{" "}{pack.name}{t("folder is already in")}{" "}<code>{t("custom_nodes")}</code>{t(". If it doesn’t load after a restart, its Python packages are missing. This installs them:")}</>
-                : <>{t("Run this in")}{" "}{commands.length > 1 ? t("a terminal") : t("Terminal")}{t(". It downloads the nodes into")}{" "}<code>{t("custom_nodes")}</code>{t("and installs what they need")}{plan?.python ? t(" with ComfyUI’s own Python") : ''}:</>}
+                ? rich("The {pack} folder is already in <code>custom_nodes</code>. If it doesn’t load after a restart, its Python packages are missing. This installs them:", { pack: pack.name })
+                : commands.length > 1
+                  ? plan?.python
+                    ? rich("Run this in a terminal. It downloads the nodes into <code>custom_nodes</code> and installs what they need with ComfyUI’s own Python:")
+                    : rich("Run this in a terminal. It downloads the nodes into <code>custom_nodes</code> and installs what they need:")
+                  : plan?.python
+                    ? rich("Run this in Terminal. It downloads the nodes into <code>custom_nodes</code> and installs what they need with ComfyUI’s own Python:")
+                    : rich("Run this in Terminal. It downloads the nodes into <code>custom_nodes</code> and installs what they need:")}
               <ShellCommand plan={{ commands }} showToast={showToast} />
-              {plan?.needsGit !== false ? <p className="upscale-fine">{t("Needs")}{" "}<code>{t("git")}</code>{t(". Without it, use the ComfyUI-Manager route.")}</p> : null}
+              {plan?.needsGit !== false ? <p className="upscale-fine">{rich("Needs <code>git</code>. Without it, use the ComfyUI-Manager route.")}</p> : null}
               {plan && !plan.exact ? (
                 <p className="upscale-fine">
-                  {plan.customNodesDir ? null : <>{t("Run it from the folder that holds ComfyUI.")}{" "}</>}{t("If ComfyUI runs from its own environment, swap")}{" "}<code>{t("python")}</code>{t("for that Python.")}</p>
+                  {plan.customNodesDir ? null : <>{t("Run it from the folder that holds ComfyUI.")}{" "}</>}{rich("If ComfyUI runs from its own environment, swap <code>python</code> for that Python.")}</p>
               ) : null}
             </div>
           </li>

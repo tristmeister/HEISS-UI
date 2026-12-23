@@ -1,4 +1,4 @@
-import { t } from '../i18n/core.js';
+import { t, tn } from '../i18n/core.js';
 import { useLanguage } from '../i18n/react';
 import React from 'react';
 import { ImagePlus, Layers, Wand2 } from 'lucide-react';
@@ -11,8 +11,8 @@ import type { GalleryItem } from './types';
  * into the composer, gets the full-width button; the smaller ones share a row
  * under it and only show when they apply: no LoRAs, no LoRA button.
  *
- * Short visible labels keep three to a row in the 380px panel; the hidden
- * words give each button its full name ("Use as reference") for a screen reader.
+ * Short visible labels keep three to a row in the 380px panel; each button's
+ * aria-label is its full name ("Use as reference") for a screen reader.
  */
 export function ViewerActions({ item, onUseSettings, onUseLoras, onUseAsReference }: {
   item: GalleryItem;
@@ -37,19 +37,19 @@ export function ViewerActions({ item, onUseSettings, onUseLoras, onUseAsReferenc
       {hasSecondary ? (
         <div className="viewer-action-row">
           {loraCount > 0 ? (
-            <Tip content={t("Load its {0} into the composer", { "0": (loraCount === 1 ? t("LoRA") : `${loraCount} LoRAs`) })}>
-              <button type="button" className="btn viewer-action" onClick={onUseLoras}>
+            <Tip content={tn(loraCount, 'Load its LoRA into the composer', 'Load its {n} LoRAs into the composer')}>
+              <button type="button" className="btn viewer-action" aria-label={tn(loraCount, 'Use its LoRA', 'Use its LoRAs')} onClick={onUseLoras}>
                 <Layers size={14} />
-                <span className="viewer-action-label"><span className="sr-only">{t("Use its")}{" "}</span>{loraCount === 1 ? t("LoRA") : t("LoRAs")}</span>
+                <span className="viewer-action-label">{tn(loraCount, 'LoRA', 'LoRAs')}</span>
                 {loraCount > 1 ? <span className="viewer-action-count" aria-hidden="true">{loraCount}</span> : null}
               </button>
             </Tip>
           ) : null}
           {onUseAsReference ? (
             <Tip content={t("Use as the reference image for the next run")}>
-              <button type="button" className="btn viewer-action" onClick={onUseAsReference}>
+              <button type="button" className="btn viewer-action" aria-label={t("Use as reference")} onClick={onUseAsReference}>
                 <ImagePlus size={14} />
-                <span className="viewer-action-label"><span className="sr-only">{t("Use as")}{" "}</span>{t("Reference")}</span>
+                <span className="viewer-action-label">{t("Reference")}</span>
               </button>
             </Tip>
           ) : null}

@@ -86,7 +86,7 @@ function CoverFlow({ run, onOpen, onShowInGallery }: { run: Run; onOpen: (item: 
             key={item.id}
             type="button"
             className="cover-flow-card"
-            aria-label={t("Open {0} of {1}", { "0": (position + 1), "1": (items.length) })}
+            aria-label={t("Open {position} of {total}", { position: position + 1, total: items.length })}
             onClick={(event) => {
               if (position === index) { onOpen(item); return; }
               const card = event.currentTarget;
@@ -98,7 +98,7 @@ function CoverFlow({ run, onOpen, onShowInGallery }: { run: Run; onOpen: (item: 
         ))}
       </div>
       <div className="cover-flow-caption">
-        <small>{index + 1}{t("of")}{" "}{items.length}{run.model ? <> · {modelName(run.model)}</> : null} · {timeSpan(run.start, run.end)}</small>
+        <small>{t("{position} of {total}", { position: index + 1, total: items.length })}{run.model ? <> · {modelName(run.model)}</> : null} · {timeSpan(run.start, run.end)}</small>
         <strong>{runTitle(run)}</strong>
         {current?.prompt && run.variations > 1 ? <p>{current.prompt}</p> : null}
       </div>

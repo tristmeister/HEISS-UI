@@ -1,5 +1,5 @@
-import { t } from '../i18n/core.js';
-import { useLanguage } from '../i18n/react';
+import { fromServer, msg, t } from '../i18n/core.js';
+import { rich, useLanguage } from '../i18n/react';
 import React from 'react';
 import { ArrowUpRight, Bug, Check, ChevronDown, HelpCircle, Lightbulb } from 'lucide-react';
 import { Modal } from './Modal';
@@ -10,16 +10,16 @@ import { cn } from './format';
 
 const NAME_KEY = 'heiss-feedback-name';
 
-const KINDS: Array<{ value: FeedbackKind; label: React.ReactNode }> = [
-  { value: 'bug', label: <><Bug size={13} />{t("Bug")}</> },
-  { value: 'idea', label: <><Lightbulb size={13} />{t("Idea")}</> },
-  { value: 'question', label: <><HelpCircle size={13} />{t("Question")}</> }
+const KINDS: Array<{ value: FeedbackKind; label: string; icon: React.ReactNode }> = [
+  { value: 'bug', label: msg('Bug'), icon: <Bug size={13} /> },
+  { value: 'idea', label: msg('Idea'), icon: <Lightbulb size={13} /> },
+  { value: 'question', label: msg('Question'), icon: <HelpCircle size={13} /> }
 ];
 
 const COPY: Record<FeedbackKind, { title: string; heading: string; body: string; send: string }> = {
-  bug: { title: 'What goes wrong, in a few words', heading: 'Report a bug', body: 'What did you do, what happened, and what did you expect?', send: 'Send report' },
-  idea: { title: 'Short and specific', heading: 'Share an idea', body: 'What would it look like, and when would you use it?', send: 'Send idea' },
-  question: { title: 'Your question', heading: 'Ask a question', body: 'What are you trying to do?', send: 'Ask' }
+  bug: { title: msg('What goes wrong, in a few words'), heading: msg('Report a bug'), body: msg('What did you do, what happened, and what did you expect?'), send: msg('Send report') },
+  idea: { title: msg('Short and specific'), heading: msg('Share an idea'), body: msg('What would it look like, and when would you use it?'), send: msg('Send idea') },
+  question: { title: msg('Your question'), heading: msg('Ask a question'), body: msg('What are you trying to do?'), send: msg('Ask') }
 };
 
 const readName = () => { try { return localStorage.getItem(NAME_KEY) || ''; } catch { return ''; } };
@@ -30,7 +30,6 @@ const saveName = (name: string) => { try { if (name) localStorage.setItem(NAME_K
  * next to the studio (and on the crash screen); `openFeedback()` opens it.
  */
 export function FeedbackHost({ initial }: { initial?: FeedbackDraft | null }) {
-  useLanguage();
   const [draft, setDraft] = React.useState<FeedbackDraft | null>(initial ?? null);
   React.useEffect(() => subscribeFeedback((next) => setDraft({ ...next })), []);
   return <FeedbackDialog draft={draft} onClose={() => setDraft(null)} />;
@@ -87,7 +86,7 @@ function FeedbackDialog({ draft, onClose }: { draft: FeedbackDraft | null; onClo
     try {
       setSent(await sendFeedback(post));
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Couldn’t send it.');
+      setError(err instanceof Error ? fromServer(err.message) : t('Couldn’t send it.'));
     } finally {
       setBusy(false);
     }
@@ -121,18 +120,18 @@ function FeedbackDialog({ draft, onClose }: { draft: FeedbackDraft | null; onClo
       busy={busy}
       className="feedback-modal"
       initialFocus={draft?.title ? bodyRef : titleRef}
-      title={draft?.from === 'crash' ? t("Report what broke") : COPY[kind].heading}
-      description={<>{t("Goes to the public")}{" "}<a href={boardUrl} target="_blank" rel="noreferrer">{t("feedback board")}</a>{t(", where anyone can upvote and reply. No account needed.")}</>}
+      title={draft?.from === 'crash' ? t("Report what broke") : t(COPY[kind].heading)}
+      description={rich('Goes to the public <a>feedback board</a>, where anyone can upvote and reply. No account needed.', { a: (text) => <a href={boardUrl} target="_blank" rel="noreferrer">{text}</a> })}
       footer={
         <>
           {error ? <a className="btn is-ghost feedback-web" href={boardComposeUrl(post)} target="_blank" rel="noreferrer"><ArrowUpRight size={14} />{t("Send from the website")}</a> : null}
           <button type="button" className="btn is-ghost" onClick={onClose} disabled={busy}>{t("Cancel")}</button>
-          <button type="button" className="btn is-primary" onClick={send} disabled={busy}>{busy ? t("Sending…") : error ? t("Try again") : COPY[kind].send}</button>
+          <button type="button" className="btn is-primary" onClick={send} disabled={busy}>{busy ? t("Sending…") : error ? t("Try again") : t(COPY[kind].send)}</button>
         </>
       }
     >
       <form className="feedback-form" onSubmit={(event) => { event.preventDefault(); void send(); }}>
-        <Segmented label={t("Kind of post")} value={kind} options={KINDS} onChange={setKind} />
+        <Segmented label={t("Kind of post")} value={kind} options={KINDS.map((item) => ({ value: item.value, label: <>{item.icon} {t(item.label)}</> }))} onChange={setKind} />
 
         <label className="field">
           <span>{t("Title")}</span>
@@ -141,7 +140,7 @@ function FeedbackDialog({ draft, onClose }: { draft: FeedbackDraft | null; onClo
 
         <label className="field">
           <span>{t("Details")}</span>
-          <textarea ref={bodyRef} value={body} maxLength={4000} placeholder={COPY[kind].body} onChange={(event) => setBody(event.target.value)} className={cn(body.length > 400 && 'is-long')} />
+          <textarea ref={bodyRef} value={body} maxLength={4000} placeholder={t(COPY[kind].body)} onChange={(event) => setBody(event.target.value)} className={cn(body.length > 400 && 'is-long')} />
         </label>
 
         {kind !== 'question' ? (
@@ -165,11 +164,11 @@ function FeedbackDialog({ draft, onClose }: { draft: FeedbackDraft | null; onClo
         ) : null}
 
         <label className="field">
-          <span>{t("Your name")}{" "}<em>{t("optional, shown on the post")}</em></span>
+          <span>{rich('Your name <em>optional, shown on the post</em>')}</span>
           <input value={name} maxLength={40} onChange={(event) => setName(event.target.value)} autoComplete="nickname" placeholder={t("Anonymous")} />
         </label>
 
-        <p className="feedback-note">{t("Only what’s above is sent, and only when you press")}{" "}{COPY[kind].send}{t(". It’s public, so check the details for anything private, like names in file paths.")}</p>
+        <p className="feedback-note">{t('Only what’s above is sent, and only when you press {button}. It’s public, so check the details for anything private, like names in file paths.', { button: t(COPY[kind].send) })}</p>
         {error ? <p className="feedback-error" role="alert">{error}</p> : null}
         <button type="submit" hidden />
       </form>

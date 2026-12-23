@@ -73,19 +73,20 @@ let loadCatalog = async (value) => {
 /** Tests read catalogs from disk instead of through the bundler. */
 export function setCatalogLoader(loader) { loadCatalog = loader; }
 
-/** Shows a language once its catalog is here, so the page never mixes two. The latest choice wins. */
+/** Shows a language once its catalog is here, so the page never mixes two. False when a later choice overtook it. */
 async function show(value) {
   const turn = ++request;
   if (!catalogs.has(value)) catalogs.set(value, await loadCatalog(value));
-  if (turn !== request) return;
+  if (turn !== request) return false;
   if (typeof document !== 'undefined') document.documentElement.lang = value;
-  if (value === language) return;
+  if (value === language) return true;
   language = value;
   catalog = catalogs.get(value);
   localeTag = null;
   serverPatterns = null;
   serverCache.clear();
   for (const listener of listeners) listener();
+  return true;
 }
 
 /** The language on screen. */
@@ -101,7 +102,7 @@ export function subscribeLanguage(listener) {
 export async function setLanguage(value) {
   const next = value === 'auto' ? 'auto' : supportedLanguage(value);
   if (!next) return;
-  await show(next === 'auto' ? browserLanguage() : next);
+  if (!await show(next === 'auto' ? browserLanguage() : next)) return;
   preference = next;
   try {
     if (next === 'auto') localStorage.removeItem(languageStorageKey);
@@ -112,8 +113,10 @@ export async function setLanguage(value) {
 
 /** Loads the first language before the first paint. A slow or missing catalog never keeps the studio from opening. */
 export function startLanguage(patienceMs = 2500) {
-  const loading = show(preference === 'auto' ? browserLanguage() : preference).catch(() => { /* stays English */ });
-  return Promise.race([loading, new Promise((resolve) => setTimeout(resolve, patienceMs))]);
+  return new Promise((resolve) => {
+    const giveUp = setTimeout(resolve, patienceMs);
+    show(preference === 'auto' ? browserLanguage() : preference).catch(() => { /* stays English */ }).then(() => { clearTimeout(giveUp); resolve(); });
+  });
 }
 
 /* ------------------------------------------------------------ Text */

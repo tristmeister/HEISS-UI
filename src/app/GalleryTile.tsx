@@ -170,11 +170,11 @@ function GalleryTileComponent({ cancelJob, copyPromptAndToast, deleteItem, forma
           <GenerationMedia item={item} muted>
           <GenerationProgress item={item} formatElapsed={formatElapsed} />
           </GenerationMedia>
-        ) : item.status === "error" ? <FailureTile item={item} /> : <div className="generating stopped"><span>{titleFromPrompt(item.filename || "Failed")}</span></div>}
+        ) : item.status === "error" ? <FailureTile item={item} /> : <div className="generating stopped"><span>{titleFromPrompt(item.filename || t("Failed"))}</span></div>}
         <span className="tile-caption">
           <strong>{titleFromPrompt(item.prompt || item.filename)}</strong>
           {/* A failed tile already says so in its middle; "Failed" again is noise. */}
-          {item.status === "error" ? null : <em>{item.status === "pending" ? <ElapsedTime startedAt={item.createdAt} format={formatElapsed} /> : (item.timing?.runMs || item.durationMs) ? formatElapsed(item.timing?.runMs || item.durationMs || 0) : item.outputName || item.type}</em>}
+          {item.status === "error" ? null : <em>{item.status === "pending" ? <ElapsedTime startedAt={item.createdAt} format={formatElapsed} /> : (item.timing?.runMs || item.durationMs) ? formatElapsed(item.timing?.runMs || item.durationMs || 0) : item.outputName || (item.type === "video" ? t("video") : item.type === "image" ? t("image") : item.type)}</em>}
         </span>
         {selecting && selectable ? <HapticTarget /> : null}
       </button>

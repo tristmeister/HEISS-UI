@@ -1,5 +1,5 @@
-import { t } from '../i18n/core.js';
-import { useLanguage } from '../i18n/react';
+import { formatList, fromServer, t, tn } from '../i18n/core.js';
+import { rich, useLanguage } from '../i18n/react';
 import React from 'react';
 import { Check, RotateCw } from 'lucide-react';
 import { apiJson } from './api';
@@ -115,18 +115,18 @@ const SLOW_WITHOUT_ESTIMATE_MS = 45_000;
  */
 export function restartEta(elapsed: number, typicalMs: number | null): RestartEta {
   if (!typicalMs) {
-    if (elapsed > SLOW_WITHOUT_ESTIMATE_MS) return { text: 'Taking a while. ComfyUI may be installing something new.', short: 'Taking a while…', ratio: null, slow: true };
-    return { text: 'Usually back in a few seconds.', short: 'Restarting…', ratio: null, slow: false };
+    if (elapsed > SLOW_WITHOUT_ESTIMATE_MS) return { text: t('Taking a while. ComfyUI may be installing something new.'), short: t('Taking a while…'), ratio: null, slow: true };
+    return { text: t('Usually back in a few seconds.'), short: t('Restarting…'), ratio: null, slow: false };
   }
   // Eases toward full: about 90% at the usual time, still moving if it runs late.
   const ratio = Math.min(0.97, 1 - Math.exp(-2.3 * (elapsed / typicalMs)));
   const remaining = typicalMs - elapsed;
-  if (elapsed > typicalMs * 2 && elapsed > 20_000) return { text: 'Taking longer than usual. ComfyUI may be installing something new.', short: 'Longer than usual…', ratio, slow: true };
+  if (elapsed > typicalMs * 2 && elapsed > 20_000) return { text: t('Taking longer than usual. ComfyUI may be installing something new.'), short: t('Longer than usual…'), ratio, slow: true };
   if (remaining > 2500) {
     const seconds = Math.ceil(remaining / 1000);
-    return { text: `Back in about ${seconds} s.`, short: `Back in about ${seconds} s`, ratio, slow: false };
+    return { text: t('Back in about {seconds} s.', { seconds }), short: t('Back in about {seconds} s', { seconds }), ratio, slow: false };
   }
-  return { text: 'Almost back.', short: 'Almost back…', ratio, slow: false };
+  return { text: t('Almost back.'), short: t('Almost back…'), ratio, slow: false };
 }
 
 /** The live estimate for the restart under way, or null when there is none. */
@@ -149,22 +149,22 @@ export function useComfyRestartEta(): RestartEta | null {
 
 /** "A and B", or "A, B and 3 more" when there are many. */
 export function listNames(names: string[]) {
-  return names.length > 2 ? `${names.slice(0, 2).join(', ')} and ${names.length - 2} more` : names.join(' and ');
+  return names.length > 2 ? tn(names.length - 2, '{names} and {n} more', '{names} and {n} more', { names: names.slice(0, 2).join(', ') }) : formatList(names);
 }
 
 /** The restart estimate as text, ticking on its own so the surface around it does not re-render. */
-export function RestartEtaText({ fallback = 'Usually back in a few seconds.' }: { fallback?: string }) {
+export function RestartEtaText({ fallback }: { fallback?: string }) {
   useLanguage();
   const eta = useComfyRestartEta();
-  return <>{eta?.text || fallback}</>;
+  return <>{eta?.text || fallback || t('Usually back in a few seconds.')}</>;
 }
 
 /** "Back in 18 s", or what the restart brought: a new pack, or one that did not load. */
 export function restartResultLine(result: RestartResult | null) {
-  if (!result || result.outcome !== 'back') return 'Back online';
-  if (result.failedPacks?.length) return `Back · ${listNames(result.failedPacks)} didn’t load`;
-  if (result.newPacks?.length) return `Back · ${listNames(result.newPacks)} ${result.newPacks.length === 1 ? 'is' : 'are'} new`;
-  return result.durationMs ? `Back in ${Math.max(1, Math.round(result.durationMs / 1000))} s` : 'Back online';
+  if (!result || result.outcome !== 'back') return t('Back online');
+  if (result.failedPacks?.length) return tn(result.failedPacks.length, 'Back · {packs} didn’t load', 'Back · {packs} didn’t load', { packs: listNames(result.failedPacks) });
+  if (result.newPacks?.length) return tn(result.newPacks.length, 'Back · {packs} is new', 'Back · {packs} are new', { packs: listNames(result.newPacks) });
+  return result.durationMs ? t('Back in {seconds} s', { seconds: Math.max(1, Math.round(result.durationMs / 1000)) }) : t('Back online');
 }
 
 /** Tells the app a restart just started, so it asks the server at once and polls faster. */
@@ -222,7 +222,7 @@ export function useComfyRestart({ onBack, confirm }: { onBack?: () => void; conf
     } catch (reason) {
       if (!alive.current) return;
       setPhase('error');
-      setError(reason instanceof Error ? reason.message : 'Couldn’t restart ComfyUI');
+      setError(reason instanceof Error ? fromServer(reason.message) : t('Couldn’t restart ComfyUI'));
       refresh();
       return;
     }
@@ -269,11 +269,11 @@ export function ComfyManagerNote({ info, refresh, className }: { info: ManagerIn
   return (
     <p className={cn('comfy-restart-note', className)}>
       {info?.stale
-        ? <>{t("Restart HEISS UI to use this.")}</>
+        ? t("Restart HEISS UI to use this.")
         : info?.connected
-        ? <>{t("Needs ComfyUI-Manager. Start ComfyUI with")}{" "}<code>--enable-manager</code>{t(", or restart it yourself.")}</>
-        : info?.error ? <>{t("Couldn’t check ComfyUI:")}{" "}{info.error}</>
-        : <>{t("ComfyUI is offline.")}</>}{' '}
+        ? rich("Needs ComfyUI-Manager. Start ComfyUI with <code>--enable-manager</code>, or restart it yourself.")
+        : info?.error ? t("Couldn’t check ComfyUI: {error}", { error: fromServer(info.error) })
+        : t("ComfyUI is offline.")}{' '}
       <button type="button" className="comfy-restart-link" onClick={() => refresh()}>{t("Check again")}</button>
     </p>
   );
@@ -302,7 +302,7 @@ export function ComfyRestart({ onBack, confirm, compact = false, className }: {
       </button>
       {off ? <ComfyManagerNote info={info} refresh={refresh} /> : null}
       {busy && !compact ? <p className="comfy-restart-note">{t("ComfyUI is restarting to pick up new nodes and folders.")}{" "}{eta?.text || t("Usually back in a few seconds.")}</p> : null}
-      {phase === 'back' && !compact && result && restartResultLine(result) !== 'Back online' ? <p className={cn('comfy-restart-note', Boolean(result.failedPacks?.length) && 'is-error')}>{restartResultLine(result)}</p> : null}
+      {phase === 'back' && !compact && result && restartResultLine(result) !== t('Back online') ? <p className={cn('comfy-restart-note', Boolean(result.failedPacks?.length) && 'is-error')}>{restartResultLine(result)}</p> : null}
       {phase === 'error' ? <p className="comfy-restart-note is-error">{error}</p> : null}
     </div>
   );

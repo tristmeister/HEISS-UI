@@ -1,10 +1,10 @@
-import { t } from '../i18n/core.js';
+import { fromServer, t } from '../i18n/core.js';
 import { useLanguage } from '../i18n/react';
 import { ChevronRight, GalleryHorizontalEnd, RotateCcw, Wand2, X } from 'lucide-react';
 import { fallbackSamplers, fallbackSchedulers } from './constants';
 import { cn } from './format';
 import { maxLoras } from './loras';
-import { BetaTag, Field, NumberPicker, Skeleton, StudioSelect as Select, Tip } from './components';
+import { BetaTag, Field, inSentence, NumberPicker, Skeleton, StudioSelect as Select, Tip } from './components';
 import { LoraPanel } from './LoraPanel';
 import { ModelSetup } from './ModelSetup';
 import { ModelFoldersNotice } from './ModelFoldersNotice';
@@ -60,11 +60,11 @@ function loraSetup(view: any) {
     .filter(Boolean);
   const loraLimit = Math.min(maxLoras, currentProfile?.maxLoras || maxLoras);
   const loraUnavailable = currentProfile && !currentProfile.capabilities.lora && mode !== "image"
-    ? "This video workflow has no LoRA loader. Built-in video models take LoRAs."
+    ? t("This video workflow has no LoRA loader. Built-in video models take LoRAs.")
     : currentProfile && !currentProfile.capabilities.lora
-      ? "This workflow has no LoRA loader, so it can’t use LoRAs."
+      ? t("This workflow has no LoRA loader, so it can’t use LoRAs.")
       : !loraOptions.length
-        ? "No LoRAs found. Put .safetensors files in ComfyUI’s models/loras folder, then rescan in Settings › Models."
+        ? t("No LoRAs found. Put .safetensors files in ComfyUI’s models/loras folder, then rescan in Settings › Models.")
         : "";
   return { loraOptions, loraLimit, loraUnavailable };
 }
@@ -102,7 +102,7 @@ export function PhoneAdvancedControls({ view }: { view: any }) {
 
       {currentProfile ? <ModelSetup key={currentProfile.id} profile={currentProfile} showToast={showToast} onInstalled={() => { refreshModels(false); refreshWorkflows(); }} /> : null}
 
-      <h3 className="phone-section">{t("LoRAs")}</h3>
+      <h3 className="phone-section">LoRAs</h3>
       <div className="phone-loras">
         <LoraPanel
           loras={loras}
@@ -134,6 +134,7 @@ export function PhoneAdvancedControls({ view }: { view: any }) {
       <h3 className="phone-section">{t("Seed")}</h3>
       <div className="phone-group phone-seed-field">
         <label className="phone-row">
+          {/* i18n-ignore: a label and its note */}
           <span>{t("Seed")}<small>{String(seed || "").trim() ? t("The same picture every time") : t("A new picture every time")}</small></span>
           <input inputMode="numeric" pattern="[0-9]*" value={seed} placeholder={t("Random")} aria-label={t("Seed")} onChange={(event) => setSeed(event.target.value.replace(/[^0-9]/g, ""))} />
         </label>
@@ -146,7 +147,7 @@ export function PhoneAdvancedControls({ view }: { view: any }) {
           <PhoneSlider label={t("Width")} value={width} min={Math.max(widthMeta.min ?? 64, 256)} max={sizeMax(widthMeta)} step={sizeStep} onChange={setWidth} format={(value) => `${value}px`} />
           <PhoneSlider label={t("Height")} value={height} min={Math.max(heightMeta.min ?? 64, 256)} max={sizeMax(heightMeta)} step={heightMeta.step || sizeStep} onChange={setHeight} format={(value) => `${value}px`} />
         </>
-      ) : aspectLocked ? <p className="phone-note">{t("The size follows the image being edited (")}{width}×{height}).</p> : null}
+      ) : aspectLocked ? <p className="phone-note">{t("The size follows the image being edited ({size}).", { size: `${width}×${height}` })}</p> : null}
 
       {mode === "video" ? (
         <>
@@ -162,11 +163,11 @@ export function PhoneAdvancedControls({ view }: { view: any }) {
           <div className="phone-group">
             {encoderSlots.length
               ? encoderSlots.map((slot: { slot: string; label: string; options: string[]; default: string }, index: number) => (
-                <PhoneSelect key={slot.slot} label={encoderSlots.length > 1 ? slot.label : t("Text encoder")} value={textEncoders?.[index] || slot.default} options={slot.options} onChange={(value) => setTextEncoders((current: string[]) => { const next = [...(current || [])]; next[index] = value; return next; })} />
+                <PhoneSelect key={slot.slot} label={encoderSlots.length > 1 ? fromServer(slot.label) : t("Text encoder")} value={textEncoders?.[index] || slot.default} options={slot.options} onChange={(value) => setTextEncoders((current: string[]) => { const next = [...(current || [])]; next[index] = value; return next; })} />
               ))
               : currentProfile?.capabilities.textEncoder ? <PhoneSelect label={t("Text encoder")} value={textEncoder} options={profileOptions.textEncoders || models?.textEncoders || []} onChange={setTextEncoder} /> : null}
             {showVae ? (
-              <PhoneSelect label={t("VAE")} value={vae || (currentProfile.vaeBuiltIn ? "__builtin" : "")} options={[...(currentProfile.vaeBuiltIn ? [{ label: t("Built into the checkpoint"), value: "__builtin" }] : []), ...(profileOptions.vaes || models?.vaes || [])]} onChange={(value) => setVae(value === "__builtin" ? "" : value)} />
+              <PhoneSelect label="VAE" value={vae || (currentProfile.vaeBuiltIn ? "__builtin" : "")} options={[...(currentProfile.vaeBuiltIn ? [{ label: t("Built into the checkpoint"), value: "__builtin" }] : []), ...(profileOptions.vaes || models?.vaes || [])]} onChange={(value) => setVae(value === "__builtin" ? "" : value)} />
             ) : null}
             {currentProfile?.capabilities.weightDtype ? <PhoneSelect label={t("Weight type")} value={weightDtype} options={profileOptions.weightDtypes || models?.weightDtypes || []} onChange={setWeightDtype} /> : null}
           </div>
@@ -194,7 +195,7 @@ export function SidebarControls({ view }: { view: any }) {
   const { loraOptions, loraLimit, loraUnavailable } = loraSetup(view);
   // What the model's makers ship, one tap away once anything has moved from it.
   const backToRecommended = recommended?.differs ? (
-    <button type="button" className="btn is-ghost sidebar-recommended" onClick={recommended.restore} title={t("The steps, prompt strength, sampler and scheduler recommended for {0}", { "0": (recommended.family || "this model") })}>
+    <button type="button" className="btn is-ghost sidebar-recommended" onClick={recommended.restore} title={recommended.family ? t("The steps, prompt strength, sampler and scheduler recommended for {model}", { model: recommended.family }) : t("The steps, prompt strength, sampler and scheduler recommended for this model")}>
       <RotateCcw size={13} /> <span>{t("Back to recommended")}</span>
     </button>
   ) : null;
@@ -218,7 +219,7 @@ export function SidebarControls({ view }: { view: any }) {
       <div className="sidebar-subtabs" role="tablist" aria-label={t("Sidebar sections")}>
         {(["basics", "loras", "advanced"] as SidebarTab[]).map((id) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id} className={cn("sidebar-subtab", tab === id && "active")} onClick={() => setTab(id)}>
-            <span>{id === "basics" ? t("Basics") : id === "advanced" ? t("Advanced") : t("LoRAs")}</span>
+            <span>{id === "basics" ? t("Basics") : id === "advanced" ? t("Advanced") : "LoRAs"}</span>
             {id === "loras" && loraActiveCount > 0 ? <span className="sidebar-subtab-count">{loraActiveCount}</span> : null}
           </button>
         ))}
@@ -235,8 +236,8 @@ export function SidebarControls({ view }: { view: any }) {
                     <strong>{sidebarReference.label}</strong>
                     <small>{referenceName(sidebarReference.asset.name)}</small>
                   </span>
-                  <Tip content={t("Remove {0}", { "0": (sidebarReference.label.toLowerCase()) })}>
-                    <button type="button" className="icon-button sidebar-reference-remove" aria-label={t("Remove {0}", { "0": (sidebarReference.label.toLowerCase()) })} onClick={sidebarReference.remove}><X size={14} /></button>
+                  <Tip content={t("Remove {name}", { name: inSentence(sidebarReference.label) })}>
+                    <button type="button" className="icon-button sidebar-reference-remove" aria-label={t("Remove {name}", { name: inSentence(sidebarReference.label) })} onClick={sidebarReference.remove}><X size={14} /></button>
                   </Tip>
                 </div>
                 {inpaintActive ? (
@@ -263,16 +264,18 @@ export function SidebarControls({ view }: { view: any }) {
               // The model's prompt enhancer (FLUX.3's upsampler), on by default; remembered on this device.
               <div className="sidebar-switch-row">
                 <span>
-                  <strong>Prompt enhancer</strong>
-                  <small>{view.prefs?.promptEnhancer !== false ? `Expands your prompt into the detailed description ${currentProfile.familyName || "the model"} works best with.` : "Your prompt goes in exactly as written."}</small>
+                  <strong>{t("Prompt enhancer")}</strong>
+                  <small>{view.prefs?.promptEnhancer === false ? t("Your prompt goes in exactly as written.")
+                    : currentProfile.familyName ? t("Expands your prompt into the detailed description {model} works best with.", { model: currentProfile.familyName })
+                    : t("Expands your prompt into the detailed description the model works best with.")}</small>
                 </span>
-                <Switch label="Prompt enhancer" size="sm" checked={view.prefs?.promptEnhancer !== false} onChange={(next) => view.setPrefs({ promptEnhancer: next })} />
+                <Switch label={t("Prompt enhancer")} size="sm" checked={view.prefs?.promptEnhancer !== false} onChange={(next) => view.setPrefs({ promptEnhancer: next })} />
               </div>
             ) : null}
             {mode === "video" ? (
               <div className="number-row">
                 <NumberPicker label={t("Frames")} value={frames} onChange={setFrames} min={frameMeta.min || 1} max={frameMeta.max ?? 240} step={frameMeta.step || 4} fill />
-                <NumberPicker label={t("FPS")} value={fps} onChange={setFps} min={fpsMeta.min || 1} max={fpsMeta.max ?? 60} step={fpsMeta.step || 1} fill />
+                <NumberPicker label="FPS" value={fps} onChange={setFps} min={fpsMeta.min || 1} max={fpsMeta.max ?? 60} step={fpsMeta.step || 1} fill />
               </div>
             ) : null}
             <div className="number-row">
@@ -290,7 +293,7 @@ export function SidebarControls({ view }: { view: any }) {
               </div>
             ) : null}
             {aspectLocked ? (
-              <p className="sidebar-hint">{t("Output size follows the image being edited (")}{width}{t("&times;")}{height}).</p>
+              <p className="sidebar-hint">{t("Output size follows the image being edited ({size}).", { size: `${width}×${height}` })}</p>
             ) : null}
             {backToRecommended}
           </>
@@ -307,7 +310,7 @@ export function SidebarControls({ view }: { view: any }) {
               ) : null}
               {currentProfile?.encoderSlots
                 ? currentProfile.encoderSlots.filter((slot: { options: string[] }) => slot.options.length).map((slot: { slot: string; label: string; options: string[]; default: string }, index: number) => (
-                  <Field key={slot.slot} label={currentProfile.encoderSlots.length > 1 ? slot.label : t("Text encoder")}>
+                  <Field key={slot.slot} label={currentProfile.encoderSlots.length > 1 ? fromServer(slot.label) : t("Text encoder")}>
                     <Select value={textEncoders?.[index] || slot.default} onChange={(value: string) => setTextEncoders((current: string[]) => {
                       const next = [...(current || [])];
                       next[index] = value;
@@ -318,7 +321,7 @@ export function SidebarControls({ view }: { view: any }) {
                 : currentProfile?.capabilities.textEncoder ? <Field label={t("Text encoder")}><Select value={textEncoder} onChange={setTextEncoder} options={profileOptions.textEncoders || models?.textEncoders || []} /></Field> : null}
               {currentProfile?.encoderBuiltIn ? <Field label={t("Text encoder")}><span className="encoder-slot-builtin">{t("Built into the checkpoint")}</span></Field> : null}
               {currentProfile?.capabilities.vae && (currentProfile.vaeBuiltIn || (profileOptions.vaes || []).length) ? (
-                <Field label={t("VAE")}>
+                <Field label="VAE">
                   <Select
                     value={vae || (currentProfile.vaeBuiltIn ? "__builtin" : "")}
                     onChange={(value: string) => setVae(value === "__builtin" ? "" : value)}

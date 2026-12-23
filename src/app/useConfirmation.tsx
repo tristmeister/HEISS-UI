@@ -1,4 +1,5 @@
 import { t } from '../i18n/core.js';
+import { useLanguage } from '../i18n/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertCircle, Pencil, Trash2 } from 'lucide-react';
 import { Modal } from './Modal';
@@ -11,6 +12,7 @@ export type PromptText = (options: PromptOptions) => Promise<string | null>;
 
 /** Confirm and prompt dialogs as promises, rendered through the shared Modal. */
 export function useConfirmation(enabled: boolean) {
+  useLanguage();
   const [pending, setPending] = useState<ConfirmationOptions | null>(null);
   const [prompt, setPrompt] = useState<PromptOptions | null>(null);
   const [draft, setDraft] = useState('');

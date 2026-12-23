@@ -1,5 +1,5 @@
-import { browserLanguage, languages, setLanguage, t } from '../i18n/core.js';
-import { useLanguage, useLanguagePreference } from '../i18n/react';
+import { formatNumber, fromServer, locale, msg, t, tn } from '../i18n/core.js';
+import { rich, useLanguage } from '../i18n/react';
 import React from 'react';
 import { ComfyManagerNote, ComfyRestart, restartResultLine, useComfyRestart, useComfyRestartEta, useComfyRestarting } from './ComfyRestart';
 import { NodeInstall } from './NodeInstall';
@@ -21,6 +21,7 @@ import { formatBytes, upscaleEfforts, upscaleQualityLabel } from './useUpscale';
 import { HiddenSettings } from './HiddenSettings';
 import { shortcuts } from './shortcuts';
 import { SettingsDrawer } from './SettingsDrawer';
+import { useLanguageChoice } from './useLanguageChoice';
 import { useStarterPlan } from './StarterModels';
 import { InpaintDemo } from './InpaintDemo';
 import { CivitaiRow, EarlierImagesGroup, PromptHistoryRow } from './LibrarySettings';
@@ -38,21 +39,20 @@ const Github = createLucideIcon("github", [
 ]);
 
 export const SETTINGS_SECTIONS = [
-  { id: 'general', label: 'General', icon: SlidersHorizontal, description: 'Language, layout, keyboard, safety and reset.' },
-  { id: 'generation', label: 'Generation', icon: Wand2, description: 'The composer, previews and starting values.' },
-  { id: 'features', label: 'Features', icon: Puzzle, description: 'Upscaling and inpainting.' },
-  { id: 'models', label: 'Models', icon: Boxes, description: 'What ComfyUI has installed and where it finds models.' },
-  { id: 'library', label: 'Library', icon: Library, description: 'Where images are saved and what the gallery shows.' },
-  { id: 'privacy', label: 'Hidden', icon: LockKeyhole, description: 'Images you keep to yourself, encrypted and unlocked with a password, Touch ID or Windows Hello.' },
-  { id: 'connection', label: 'Connection', icon: Plug, description: 'Reaching ComfyUI, restarting it, and opening the studio on other devices.' },
-  { id: 'about', label: 'About', icon: Info, description: 'Version, stats, updates, feedback and credits.' }
+  { id: 'general', label: msg('General'), icon: SlidersHorizontal, description: msg('Language, layout, keyboard, safety and reset.') },
+  { id: 'generation', label: msg('Generation'), icon: Wand2, description: msg('The composer, previews and starting values.') },
+  { id: 'features', label: msg('Features'), icon: Puzzle, description: msg('Upscaling and inpainting.') },
+  { id: 'models', label: msg('Models'), icon: Boxes, description: msg('What ComfyUI has installed and where it finds models.') },
+  { id: 'library', label: msg('Library'), icon: Library, description: msg('Where images are saved and what the gallery shows.') },
+  { id: 'privacy', label: msg('Hidden'), icon: LockKeyhole, description: msg('Images you keep to yourself, encrypted and unlocked with a password, Touch ID or Windows Hello.') },
+  { id: 'connection', label: msg('Connection'), icon: Plug, description: msg('Reaching ComfyUI, restarting it, and opening the studio on other devices.') },
+  { id: 'about', label: msg('About'), icon: Info, description: msg('Version, stats, updates, feedback and credits.') }
 ] as const;
 export type SettingsSection = typeof SETTINGS_SECTIONS[number]['id'];
 
 /* ------------------------------------------------------------ Primitives */
 
 export function Switch({ checked, onChange, disabled, label, size = 'md' }: { checked: boolean; onChange: (next: boolean) => void; disabled?: boolean; label: string; size?: 'sm' | 'md' }) {
-  useLanguage();
   return (
     <button type="button" role="switch" aria-checked={checked} aria-label={label} disabled={disabled} className={cn('switch', size === 'sm' && 'is-sm')} onClick={() => onChange(!checked)}>
       <span className="switch-thumb" />
@@ -61,7 +61,6 @@ export function Switch({ checked, onChange, disabled, label, size = 'md' }: { ch
 }
 
 export function Segmented<T extends string>({ value, options, onChange, label }: { value: T; options: Array<{ value: T; label: React.ReactNode }>; onChange: (next: T) => void; label: string }) {
-  useLanguage();
   return (
     <div className="segmented" role="radiogroup" aria-label={label}>
       {options.map((option) => (
@@ -75,7 +74,6 @@ export function Segmented<T extends string>({ value, options, onChange, label }:
 
 /** The two looks of a stacked run, drawn small: a photo with two edges under it, and a cover flow. */
 function RunStyleGlyph({ kind }: { kind: 'burst' | 'flow' }) {
-  useLanguage();
   return (
     <svg width="18" height="14" viewBox="0 0 18 14" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       {kind === 'burst' ? (
@@ -108,9 +106,13 @@ function ComfyAddressRow({ current, search, showToast, onSaved }: { current: str
     try {
       const response = await apiFetch('/api/comfy-url', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url: value, save }) });
       const data = await response.json().catch(() => ({}));
-      if (!response.ok) { setNote(data.error || 'Couldn’t check that address.'); return; }
+      if (!response.ok) { setNote(fromServer(data.error) || t('Couldn’t check that address.')); return; }
       setValue(data.url);
-      if (!data.reachable) { setNote(`${data.detail || 'ComfyUI didn’t respond at that address.'}${save ? ' The address wasn’t saved.' : ''}`); return; }
+      if (!data.reachable) {
+        const reason = fromServer(data.detail) || t('ComfyUI didn’t respond at that address.');
+        setNote(save ? t('{reason} The address wasn’t saved.', { reason }) : reason);
+        return;
+      }
       if (data.saved) { setNote(t("Saved. Connected to ComfyUI.")); onSaved(); }
       else setNote(t("ComfyUI responds at that address."));
     } catch {
@@ -121,7 +123,7 @@ function ComfyAddressRow({ current, search, showToast, onSaved }: { current: str
   };
   const changed = value.trim() && value.trim() !== current;
   return (
-    <Row label={t("Address")} description={note || t("Where ComfyUI runs. ComfyUI Desktop usually uses port 8000, a manual install 8188{0}.", { "0": (search ? t("; on this computer both are tried") : t("")) })}>
+    <Row label={t("Address")} description={note || (search ? t("Where ComfyUI runs. ComfyUI Desktop usually uses port 8000, a manual install 8188; on this computer both are tried.") : t("Where ComfyUI runs. ComfyUI Desktop usually uses port 8000, a manual install 8188."))}>
       <div className="set-address">
         <input className="set-path-input" value={value} onChange={(event) => setValue(event.target.value)} aria-label={t("ComfyUI address")} spellCheck={false} autoComplete="off" onKeyDown={(event) => { if (event.key === 'Enter' && changed) submit(true); }} />
         <button className="btn" onClick={() => submit(false)} disabled={busy || !value.trim()}>{t("Test")}</button>
@@ -132,7 +134,6 @@ function ComfyAddressRow({ current, search, showToast, onSaved }: { current: str
 }
 
 export function Group({ title, note, tone, children }: React.PropsWithChildren<{ title?: string; note?: React.ReactNode; tone?: 'danger' }>) {
-  useLanguage();
   return (
     <section className="set-group">
       {title ? <h4 className="set-group-title">{title}</h4> : null}
@@ -143,7 +144,6 @@ export function Group({ title, note, tone, children }: React.PropsWithChildren<{
 }
 
 export function Row({ label, description, children, stacked, disabled }: React.PropsWithChildren<{ label: React.ReactNode; description?: React.ReactNode; stacked?: boolean; disabled?: boolean }>) {
-  useLanguage();
   return (
     <div className={cn('set-row', stacked && 'is-stacked', disabled && 'is-disabled')}>
       <div className="set-row-text">
@@ -156,7 +156,6 @@ export function Row({ label, description, children, stacked, disabled }: React.P
 }
 
 function SwitchRow({ label, tag, description, checked, onChange, disabled }: { label: string; tag?: React.ReactNode; description?: React.ReactNode; checked: boolean; onChange: (next: boolean) => void; disabled?: boolean }) {
-  useLanguage();
   return (
     <Row label={tag ? <>{label}{tag}</> : label} description={description} disabled={disabled}>
       <Switch label={label} checked={checked} onChange={onChange} disabled={disabled} />
@@ -164,17 +163,12 @@ function SwitchRow({ label, tag, description, checked, onChange, disabled }: { l
   );
 }
 
-/** The interface language on this device. Automatic follows the browser; each language is named in itself. */
 function LanguageRow({ showToast }: { showToast: ShowToast }) {
   useLanguage();
-  const preference = useLanguagePreference();
-  const automatic = languages.find((item) => item.value === browserLanguage())?.label || 'English';
-  const choose = (next: string) => {
-    setLanguage(next).catch(() => showToast(t('Couldn’t load that language'), 'error', { description: t('Make sure HEISS UI is running, then reload this page.') }));
-  };
+  const language = useLanguageChoice(showToast);
   return (
     <Row label={t('Language')} description={t('Prompts, model names and workflows stay as they are.')}>
-      <StudioSelect value={preference} onChange={choose} options={[{ value: 'auto', label: t('Automatic ({language})', { language: automatic }) }, ...languages]} label={t('Language')} />
+      <StudioSelect value={language.value} onChange={language.choose} options={language.options} label={t('Language')} />
     </Row>
   );
 }
@@ -216,17 +210,17 @@ function ModelFolderSettings({ folders, confirmAction, onOpen, hints, onHintsCha
   // Settings is where people come to check: look again, quietly, each time it opens.
   React.useEffect(() => { folders.scan({ quiet: true }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <Group title={t("Model folders")} note={report?.configLabel ? <>{t("Stored in")}{" "}<code>{report.configLabel}</code>.</> : undefined}>
+    <Group title={t("Model folders")} note={report?.configLabel ? rich('Stored in <code>{path}</code>.', { path: report.configLabel }) : undefined}>
       {linked.map((item) => (
         <Row key={item.path} label={<span className="set-folder-path" title={item.path}>{item.label}</span>} description={item.read ? t("Added here · ComfyUI reads it") : t("Added here · ComfyUI reads it after a restart")}>
           <button className="btn is-ghost" onClick={async () => {
-            if (!await confirmAction({ title: t("Stop using {0}?", { "0": (item.label) }), description: t("ComfyUI stops reading this folder after its next restart."), action: t("Remove folder") })) return;
+            if (!await confirmAction({ title: t("Stop using {folder}?", { folder: item.label }), description: t("ComfyUI stops reading this folder after its next restart."), action: t("Remove folder") })) return;
             folders.remove(item.path);
           }}>{t("Remove")}</button>
         </Row>
       ))}
       <Row
-        label={stray ? <Status tone="warn">{stray}{t("model")}{stray === 1 ? '' : 's'}{t("found")}</Status> : t("Find models")}
+        label={stray ? <Status tone="warn">{tn(stray, '{n} model found', '{n} models found')}</Status> : t("Find models")}
         description={stray ? t("They’re in a folder ComfyUI doesn’t read.") : t("Searches other ComfyUI installs, shared folders and external drives.")}
       >
         <button className={cn('btn', stray > 0 && 'is-primary')} onClick={onOpen}><FolderSearch size={14} /> {stray ? t("Add") : t("Search")}</button>
@@ -242,7 +236,6 @@ function ModelFolderSettings({ folders, confirmAction, onOpen, hints, onHintsCha
 }
 
 function Status({ tone, children }: React.PropsWithChildren<{ tone?: 'ok' | 'bad' | 'warn' }>) {
-  useLanguage();
   return <span className={cn('set-status', tone && `is-${tone}`)}><i aria-hidden="true" />{children}</span>;
 }
 
@@ -252,11 +245,11 @@ function Status({ tone, children }: React.PropsWithChildren<{ tone?: 'ok' | 'bad
 function ShortcutsDrawer() {
   useLanguage();
   return (
-    <SettingsDrawer id="set-shortcuts" title={t("Keyboard shortcuts")} description={<>{shortcuts.length} · <kbd className="set-kbd">?</kbd>{t("shows them anywhere")}</>}>
+    <SettingsDrawer id="set-shortcuts" title={t("Keyboard shortcuts")} description={rich('{count} · <kbd>?</kbd> shows them anywhere', { count: shortcuts.length, kbd: (key) => <kbd className="set-kbd">{key}</kbd> })}>
       <dl className="set-keys">
         {shortcuts.map(([keys, what]) => (
           <React.Fragment key={keys}>
-            <dt><kbd className="set-kbd">{keys}</kbd></dt>
+            <dt><kbd className="set-kbd">{t(keys)}</kbd></dt>
             <dd>{t(what)}</dd>
           </React.Fragment>
         ))}
@@ -271,7 +264,7 @@ function ShortcutsDrawer() {
 function RestartButton({ what, busy, done, disabled, onClick }: { what: string; busy: boolean; done?: boolean; disabled?: boolean; onClick: () => void }) {
   useLanguage();
   return (
-    <button type="button" className={cn('btn', done && 'is-done')} onClick={onClick} disabled={disabled || busy || done} aria-label={t("Restart {0}", { "0": (what) })} aria-live="polite">
+    <button type="button" className={cn('btn', done && 'is-done')} onClick={onClick} disabled={disabled || busy || done} aria-label={t("Restart {name}", { name: what })} aria-live="polite">
       {done ? <Check size={14} /> : <RotateCw size={14} className={cn(busy && 'is-spinning')} />}
       {done ? t("Restarted") : busy ? t("Restarting…") : t("Restart")}
     </button>
@@ -296,9 +289,9 @@ function RestartGroup({ confirmAction, onComfyBack, restartHeiss, heissRestartin
   });
   const comfyBack = comfy.phase === 'back';
   const comfyLine = comfyBack ? restartResultLine(comfy.result)
-    : comfy.busy ? (comfy.eta?.text || 'Usually back in a few seconds.')
-    : comfy.phase === 'error' ? comfy.error
-    : 'Loads new custom nodes and files, and frees memory.';
+    : comfy.busy ? (comfy.eta?.text || t('Usually back in a few seconds.'))
+    : comfy.phase === 'error' ? fromServer(comfy.error)
+    : t('Loads new custom nodes and files, and frees memory.');
 
   // A release copy knows whether its launcher can bring it back; a checkout finds out on the first try.
   const [heissFailed, setHeissFailed] = React.useState(false);
@@ -307,16 +300,16 @@ function RestartGroup({ confirmAction, onComfyBack, restartHeiss, heissRestartin
     if (!await confirmAction({ title: t("Restart HEISS UI?"), description: t("Running generations stop and this page reloads."), action: t("Restart HEISS UI"), destructive: true })) return;
     if (!await restartHeiss()) setHeissFailed(true);
   };
-  const heissLine = heissRestarting ? 'This page reloads when it’s done.'
-    : unsupervised ? 'Started without its launcher, so it can’t restart from here. Quit it and start it again.'
-    : 'Reloads the studio. Running generations stop.';
+  const heissLine = heissRestarting ? t('This page reloads when it’s done.')
+    : unsupervised ? t('Started without its launcher, so it can’t restart from here. Quit it and start it again.')
+    : t('Reloads the studio. Running generations stop.');
 
   return (
     <Group title={t("Restart")} note={comfy.off && comfy.info ? <ComfyManagerNote info={comfy.info} refresh={comfy.refresh} /> : undefined}>
-      <Row label={t("ComfyUI")} description={comfyLine}>
+      <Row label="ComfyUI" description={comfyLine}>
         <RestartButton what="ComfyUI" busy={comfy.busy} done={comfyBack} disabled={comfy.off || comfy.info === null} onClick={comfy.restart} />
       </Row>
-      <Row label={t("HEISS UI")} description={heissLine}>
+      <Row label="HEISS UI" description={heissLine}>
         <RestartButton what="HEISS UI" busy={heissRestarting} disabled={unsupervised} onClick={restartApp} />
       </Row>
     </Group>
@@ -334,23 +327,23 @@ function UpscaleReadiness({ status, reason, install, onOpenSetup, onDownload }: 
   if (install?.status === 'running') {
     const ratio = install.totalBytes ? Math.min(1, (install.receivedBytes || 0) / install.totalBytes) : 0;
     return (
-      <Row label={<Status tone="warn">{t("Downloading the model")}</Status>} description={t("{0} of {1}", { "0": (formatBytes(install.receivedBytes)), "1": (formatBytes(install.totalBytes)) })} stacked>
+      <Row label={<Status tone="warn">{t("Downloading the model")}</Status>} description={t("{done} of {total}", { done: formatBytes(install.receivedBytes), total: formatBytes(install.totalBytes) })} stacked>
         <div className="set-progress"><div style={{ width: `${Math.round(ratio * 100)}%` }} /></div>
         <button className="btn" onClick={onOpenSetup}>{t("Show progress")}</button>
       </Row>
     );
   }
   if (!status) {
-    return <Row label={<Status tone="warn">{t("Unavailable")}</Status>} description={reason || t("Smart upscale isn’t available right now.")}><button className="btn" onClick={onOpenSetup}>{t("Open setup")}</button></Row>;
+    return <Row label={<Status tone="warn">{t("Unavailable")}</Status>} description={fromServer(reason) || t("Smart upscale isn’t available right now.")}><button className="btn" onClick={onOpenSetup}>{t("Open setup")}</button></Row>;
   }
   if (!status.nodesInstalled) {
     return <Row label={<Status tone="warn">{t("Needs the SeedVR2 nodes")}</Status>} description={t("A one-time install of its ComfyUI nodes.")}><button className="btn is-primary" onClick={onOpenSetup}>{t("Set up")}</button></Row>;
   }
   if (install?.status === 'error' && !status.ready) {
-    return <Row label={<Status tone="bad">{t("Download stopped")}</Status>} description={install.error}><button className="btn is-primary" onClick={onOpenSetup}>{t("Resume")}</button></Row>;
+    return <Row label={<Status tone="bad">{t("Download stopped")}</Status>} description={fromServer(install.error)}><button className="btn is-primary" onClick={onOpenSetup}>{t("Resume")}</button></Row>;
   }
   if (status.needsDownload) {
-    return <Row label={<Status tone="warn">{t("Needs a download")}</Status>} description={t("{0} of SeedVR2 weights, downloaded once.", { "0": (formatBytes(status.downloadBytes)) })}><button className="btn is-primary" onClick={onOpenSetup}>{t("Set up")}</button></Row>;
+    return <Row label={<Status tone="warn">{t("Needs a download")}</Status>} description={t("{size} of SeedVR2 weights, downloaded once.", { size: formatBytes(status.downloadBytes) })}><button className="btn is-primary" onClick={onOpenSetup}>{t("Set up")}</button></Row>;
   }
   if (status.substituting) {
     const effort = upscaleQualityLabel(status.quality);
@@ -358,10 +351,12 @@ function UpscaleReadiness({ status, reason, install, onOpenSetup, onDownload }: 
     return (
       <Row
         label={<Status tone="warn">{t("Download needed")}</Status>}
-        description={t("{0} still upscales{1} with a model you already have, so results can look different. Download its own model for the best quality.", { "0": (effort), "1": (scale ? ` at ${scale}` : t("")) })}
+        description={scale
+          ? t("{effort} still upscales at {scale} with a model you already have, so results can look different. Download its own model for the best quality.", { effort, scale })
+          : t("{effort} still upscales with a model you already have, so results can look different. Download its own model for the best quality.", { effort })}
         stacked
       >
-        <button className="btn is-primary" onClick={onDownload}>{t("Download")}{" "}{effort} · {formatBytes(status.downloadBytes)}</button>
+        <button className="btn is-primary" onClick={onDownload}>{t("Download {effort} · {size}", { effort, size: formatBytes(status.downloadBytes) })}</button>
       </Row>
     );
   }
@@ -395,7 +390,7 @@ function ModelChips({ profiles, limit = 8 }: { profiles: Profile[]; limit?: numb
         </li>
       ))}
       {unique.length > limit ? (
-        <li><button type="button" className="set-chip is-more" onClick={() => setAll((value) => !value)}>{all ? t("Fewer") : t("+{0} more", { "0": (unique.length - limit) })}</button></li>
+        <li><button type="button" className="set-chip is-more" onClick={() => setAll((value) => !value)}>{all ? t("Fewer") : t("+{count} more", { count: unique.length - limit })}</button></li>
       ) : null}
     </ul>
   );
@@ -411,7 +406,7 @@ function InpaintSuggestions({ onGetModels }: { onGetModels?: () => void }) {
       <div className="set-suggest">
         <ul className="set-chips" aria-label={t("Suggested models")}>
           {families.length ? families.map((family) => (
-            <li key={family.family} className="set-chip is-suggest" title={family.blurb || undefined}><span>{family.title}</span></li>
+            <li key={family.family} className="set-chip is-suggest" title={fromServer(family.blurb) || undefined}><span>{family.title}</span></li>
           )) : <li><Skeleton className="skeleton-text short" /></li>}
         </ul>
         {onGetModels ? <button className="btn is-primary" onClick={onGetModels}><Download size={14} />{t("Get a model")}</button> : null}
@@ -447,20 +442,21 @@ function ReleaseUpdateRow({ status, busy, restarting, checking, onCheck, onInsta
   const result = status.result;
   const resultRow = result && !result.ok ? (
     <Row
-      label={<Status tone="bad">{result.rolledBack ? t("{0} didn’t start", { "0": (result.to) }) : t("The last update didn’t install")}</Status>}
-      description={result.rolledBack ? t("Still on {0}.{1}", { "0": (result.from), "1": (result.error ? ` ${result.error}` : t("")) }) : result.error}
+      label={<Status tone="bad">{result.rolledBack ? t("{version} didn’t start", { version: result.to }) : t("The last update didn’t install")}</Status>}
+      description={!result.rolledBack ? fromServer(result.error)
+        : result.error ? t("Still on {version}. {reason}", { version: result.from, reason: fromServer(result.error) }) : t("Still on {version}.", { version: result.from })}
     />
   ) : null;
 
   if (restarting) {
-    return <Row label={<Status tone="warn">{download?.status === 'ready' ? t("Restarting into {0}", { "0": (latest) }) : t("Restarting")}</Status>} description={t("This page reloads when it’s done.")} />;
+    return <Row label={<Status tone="warn">{download?.status === 'ready' ? t("Restarting into {version}", { version: latest }) : t("Restarting")}</Status>} description={t("This page reloads when it’s done.")} />;
   }
   if (download?.status === 'downloading' || download?.status === 'verifying' || download?.status === 'unpacking') {
     const ratio = download.totalBytes ? Math.min(1, (download.receivedBytes || 0) / download.totalBytes) : 0;
     return (
       <Row
-        label={<Status tone="warn">{download.status === 'downloading' ? t("Downloading {0}", { "0": (latest) }) : t("Checking the download")}</Status>}
-        description={download.status === 'downloading' ? t("{0} of {1}. You can keep working.", { "0": (formatBytes(download.receivedBytes)), "1": (formatBytes(download.totalBytes)) }) : t("Checking and unpacking.")}
+        label={<Status tone="warn">{download.status === 'downloading' ? t("Downloading {version}", { version: latest }) : t("Checking the download")}</Status>}
+        description={download.status === 'downloading' ? t("{done} of {total}. You can keep working.", { done: formatBytes(download.receivedBytes), total: formatBytes(download.totalBytes) }) : t("Checking and unpacking.")}
         stacked
       >
         <div className="set-progress"><div style={{ width: `${Math.round((download.status === 'downloading' ? ratio : 1) * 100)}%` }} /></div>
@@ -470,7 +466,7 @@ function ReleaseUpdateRow({ status, busy, restarting, checking, onCheck, onInsta
   if (download?.status === 'ready') {
     return (
       <Row
-        label={<Status tone="ok">{latest}{t("is ready to install")}</Status>}
+        label={<Status tone="ok">{t("{version} is ready to install", { version: latest })}</Status>}
         description={status.supervised ? t("Running generations stop when HEISS UI restarts.") : t("Quit HEISS UI and open it again to finish.")}
         stacked
       >
@@ -486,14 +482,16 @@ function ReleaseUpdateRow({ status, busy, restarting, checking, onCheck, onInsta
       <>
         {resultRow}
         <Row
-          label={<Status tone="warn">{t("HEISS UI")}{" "}{latest}{t("is available")}</Status>}
+          label={<Status tone="warn">{t("HEISS UI {version} is available", { version: latest })}</Status>}
           description={download?.status === 'error'
-            ? t("The download stopped: {0}", { "0": (download.error) })
+            ? t("The download stopped: {reason}", { reason: fromServer(download.error) })
             : status.canInstall
-              ? t("You have {0}.{1} Installs on restart.", { "0": (status.current), "1": (status.size ? ` ${formatBytes(status.size)}.` : t("")) })
+              ? status.size
+                ? t("You have {version}. {size}. Installs on restart.", { version: status.current, size: formatBytes(status.size) })
+                : t("You have {version}. Installs on restart.", { version: status.current })
               : status.unsigned
-                ? t("You have {0}. This release can’t be verified, so it won’t install from here. Download it yourself only if you trust the source.", { "0": (status.current) })
-                : t("You have {0}. Download this release, replace this folder with it and keep your data folder.", { "0": (status.current) })}
+                ? t("You have {version}. This release can’t be verified, so it won’t install from here. Download it yourself only if you trust the source.", { version: status.current })
+                : t("You have {version}. Download this release, replace this folder with it and keep your data folder.", { version: status.current })}
           stacked
         >
           <div className="about-update">
@@ -511,8 +509,8 @@ function ReleaseUpdateRow({ status, busy, restarting, checking, onCheck, onInsta
     <>
       {resultRow}
       <Row
-        label={<Status tone={status.error ? 'bad' : status.ok ? 'ok' : undefined}>{status.error || (result?.ok && result.to ? t("Updated to {0}", { "0": (result.to) }) : status.ok ? t("Up to date") : t("Not checked yet"))}</Status>}
-        description={status.current ? t("HEISS UI {0}. Checks GitHub for a newer release.", { "0": (status.current) }) : t("Checks GitHub for a newer release.")}
+        label={<Status tone={status.error ? 'bad' : status.ok ? 'ok' : undefined}>{fromServer(status.error) || (result?.ok && result.to ? t("Updated to {version}", { version: result.to }) : status.ok ? t("Up to date") : t("Not checked yet"))}</Status>}
+        description={status.current ? t("HEISS UI {version}. Checks GitHub for a newer release.", { version: status.current }) : t("Checks GitHub for a newer release.")}
         stacked
       >
         <div className="about-update">{check}</div>
@@ -553,20 +551,31 @@ function HelpGroup({ copyToClipboard }: { copyToClipboard: (text: string) => Pro
 
 const fileCount = (report: OutputFolderReport) => {
   const count = report.media || 0;
-  return `${new Intl.NumberFormat().format(count)}${report.capped ? '+' : ''} file${count === 1 && !report.capped ? '' : 's'}`;
+  return report.capped ? t('{count}+ files', { count }) : tn(count, '{n} file', '{n} files');
 };
 
-/** One sentence per state, always saying what it means for the gallery. */
-function describeFolder(report: OutputFolderReport | null): { tone?: 'ok' | 'warn' | 'bad'; label: string; detail: string } {
-  if (!report) return { label: t("Checking…"), detail: '' };
+/** One sentence per state, always saying what it means for the gallery. `draft`: the label for a path that isn't saved yet. */
+function describeFolder(report: OutputFolderReport | null): { tone?: 'ok' | 'warn' | 'bad'; label: string; draft: string; detail: string } {
+  if (!report) return { label: t("Checking…"), draft: t('New path: checking…'), detail: '' };
   switch (report.state) {
-    case 'empty': return { tone: 'warn', label: t("Not set"), detail: t("Needed to delete files and to remove ComfyUI’s copies of hidden images.") };
-    case 'missing': return { tone: 'bad', label: t("Folder not found"), detail: t("There’s nothing at that path on this computer.") };
-    case 'not-folder': return { tone: 'bad', label: t("Not a folder"), detail: t("That path points at a file.") };
-    case 'mismatch': return { tone: 'warn', label: t("Recent images aren’t here"), detail: t("None of the last {0} images are in this folder ({1}). ComfyUI probably saves somewhere else; try Find automatically.", { "0": (report.checked), "1": (fileCount(report)) }) };
-    case 'match': return { tone: 'ok', label: t("Linked"), detail: t("{0} recent images found here · {1}", { "0": (report.found === report.checked ? `All ${report.checked}` : `${report.found} of ${report.checked}`), "1": (fileCount(report)) }) };
-    default: return { tone: report.looksLikeComfy ? 'ok' : 'warn', label: report.looksLikeComfy ? 'Linked' : 'Set', detail: t("{0}{1}. Checked again after the next image.", { "0": (fileCount(report)), "1": (report.looksLikeComfy ? t("") : t(" · doesn’t look like a ComfyUI output folder")) }) };
+    case 'empty': return { tone: 'warn', label: t("Not set"), draft: t('New path: not set'), detail: t("Needed to delete files and to remove ComfyUI’s copies of hidden images.") };
+    case 'missing': return { tone: 'bad', label: t("Folder not found"), draft: t('New path: folder not found'), detail: t("There’s nothing at that path on this computer.") };
+    case 'not-folder': return { tone: 'bad', label: t("Not a folder"), draft: t('New path: not a folder'), detail: t("That path points at a file.") };
+    case 'mismatch': return { tone: 'warn', label: t("Recent images aren’t here"), draft: t('New path: recent images aren’t here'), detail: t("None of the last {checked} images are in this folder ({files}). ComfyUI probably saves somewhere else; try Find automatically.", { checked: report.checked, files: fileCount(report) }) };
+    case 'match': return { tone: 'ok', label: t("Linked"), draft: t('New path: linked'), detail: report.found === report.checked
+      ? t("All {checked} recent images found here · {files}", { checked: report.checked, files: fileCount(report) })
+      : t("{found} of {checked} recent images found here · {files}", { found: report.found, checked: report.checked, files: fileCount(report) }) };
+    default: return report.looksLikeComfy
+      ? { tone: 'ok', label: t("Linked"), draft: t('New path: linked'), detail: t("{files}. Checked again after the next image.", { files: fileCount(report) }) }
+      : { tone: 'warn', label: t("Set##status"), draft: t('New path: set'), detail: t("{files} · doesn’t look like a ComfyUI output folder. Checked again after the next image.", { files: fileCount(report) }) };
   }
+}
+
+/** What speaks for a folder the search found. */
+function folderPickLine(item: OutputFolderReport) {
+  const known = item.state === 'match' ? t("{found} of {checked} recent images here", { found: item.found, checked: item.checked })
+    : item.state === 'mismatch' ? t("Recent images aren’t here") : fileCount(item);
+  return item.source === 'comfy' ? t("From ComfyUI · {detail}", { detail: known }) : known;
 }
 
 function OutputFolderRow({ savedDir, galleryNote, onSave, onOpen, onCopy, showToast }: {
@@ -625,7 +634,7 @@ function OutputFolderRow({ savedDir, galleryNote, onSave, onOpen, onCopy, showTo
       if (data.path) await save(data.path);
     } catch (error) {
       setBusy('');
-      showToast(error instanceof Error ? error.message : 'Couldn’t open the folder picker', 'error');
+      showToast(error instanceof Error ? fromServer(error.message) : t('Couldn’t open the folder picker'), 'error');
     }
   };
 
@@ -634,10 +643,10 @@ function OutputFolderRow({ savedDir, galleryNote, onSave, onOpen, onCopy, showTo
     try {
       const data = await apiJson<{ candidates: OutputFolderReport[] }>('/api/output-dir/detect');
       const list = data.candidates.filter((item) => item.path !== report?.path);
-      if (!list.length) showToast(report?.state === 'match' ? 'This is already the right folder' : 'No output folder found. Is ComfyUI running?', report?.state === 'match' ? 'success' : 'error');
+      if (!list.length) showToast(report?.state === 'match' ? t('This is already the right folder') : t('No output folder found. Is ComfyUI running?'), report?.state === 'match' ? 'success' : 'error');
       setCandidates(list.length ? list : null);
     } catch (error) {
-      showToast(error instanceof Error ? error.message : 'Couldn’t search for the output folder', 'error');
+      showToast(error instanceof Error ? fromServer(error.message) : t('Couldn’t search for the output folder'), 'error');
     } finally {
       setBusy('');
     }
@@ -651,7 +660,7 @@ function OutputFolderRow({ savedDir, galleryNote, onSave, onOpen, onCopy, showTo
   const needsSearch = !dirty && report && report.state !== 'match';
   return (
     <Row
-      label={<span className="set-folder-title">{t("Output folder")}<Status tone={shown.tone}>{dirty ? t("New path: {0}", { "0": (shown.label.toLowerCase()) }) : shown.label}</Status></span>}
+      label={<span className="set-folder-title">{t("Output folder")}<Status tone={shown.tone}>{dirty ? shown.draft : shown.label}</Status></span>}
       description={<span aria-live="polite">{shown.detail || galleryNote}</span>}
       stacked
     >
@@ -683,10 +692,7 @@ function OutputFolderRow({ savedDir, galleryNote, onSave, onOpen, onCopy, showTo
           {candidates.map((item) => (
             <button key={item.path} type="button" role="listitem" className="set-folder-pick" onClick={() => save(item.path)} disabled={busy === 'save'}>
               <code className="set-path">{item.path}</code>
-              <span>
-                {item.source === 'comfy' ? t("From ComfyUI · ") : ''}
-                {item.state === 'match' ? t("{0} of {1} recent images here", { "0": (item.found), "1": (item.checked) }) : item.state === 'mismatch' ? t("Recent images aren’t here") : fileCount(item)}
-              </span>
+              <span>{folderPickLine(item)}</span>
               {item.state === 'match' ? <Check size={14} className="set-folder-pick-mark" aria-hidden="true" /> : null}
             </button>
           ))}
@@ -710,26 +716,26 @@ type StudioStats = {
 type AboutData = { stats: StudioStats; version: string; sinceRelease: { tag: string; commits: number } | null };
 let aboutCache: AboutData | null = null;
 
-const compact = (value: number) => new Intl.NumberFormat(undefined, { notation: value >= 10000 ? 'compact' : 'standard', maximumFractionDigits: 1 }).format(value || 0);
+const compact = (value: number) => formatNumber(value || 0, { notation: value >= 10000 ? 'compact' : 'standard', maximumFractionDigits: 1 });
 
 function formatDuration(ms: number) {
   const minutes = Math.round((ms || 0) / 60000);
-  if (minutes < 1) return `${Math.round((ms || 0) / 1000)}s`;
-  if (minutes < 60) return `${minutes}m`;
+  if (minutes < 1) return t('{seconds}s', { seconds: Math.round((ms || 0) / 1000) });
+  if (minutes < 60) return t('{minutes}m', { minutes });
   const hours = Math.floor(minutes / 60);
-  return hours < 100 ? `${hours}h ${minutes % 60}m` : `${compact(hours)}h`;
+  return hours < 100 ? t('{hours}h {minutes}m', { hours, minutes: minutes % 60 }) : t('{hours}h', { hours: compact(hours) });
 }
 
 function formatDay(value: string) {
   if (!value) return '';
   const date = /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T12:00:00`) : new Date(value);
-  return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: date.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
+  return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString(locale(), { month: 'short', day: 'numeric', year: date.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
 }
 
 /* ------------------------------------------------------------ Dialog */
 
 export function SettingsDialog({ view, open, section, onSectionChange, onClose, onGetModels }: { view: Record<string, any>; open: boolean; section: SettingsSection; onSectionChange: (section: SettingsSection) => void; onClose: () => void; onGetModels?: () => void }) {
-  const language = useLanguage();
+  useLanguage();
   const {
     prefs, setPrefs,
     upscaleStatus, upscaleUnavailableReason, upscaleInstall, upscaleSetup,
@@ -758,7 +764,7 @@ export function SettingsDialog({ view, open, section, onSectionChange, onClose, 
       refreshModels(false);
       refreshWorkflows();
     } catch (error) {
-      showToast(error instanceof Error ? error.message : 'Couldn’t save the model type', 'error');
+      showToast(error instanceof Error ? fromServer(error.message) : t('Couldn’t save the model type'), 'error');
     } finally {
       setTypeBusy('');
     }
@@ -808,6 +814,7 @@ export function SettingsDialog({ view, open, section, onSectionChange, onClose, 
   const effort = upscaleEfforts.find((item) => item.value === (prefs.upscaleQuality || 'balanced')) || upscaleEfforts[1];
   const faceDetailReady = Boolean(upscaleStatus?.faceDetail?.nodesInstalled);
   const connected = Boolean(health?.ok);
+  const comfyUrl = health?.comfyUrl || 'http://127.0.0.1:8188';
   const comfyRestarting = useComfyRestarting();
   const restartEta = useComfyRestartEta();
   // Folders, models, updates and wiping the gallery are looked after at the computer itself.
@@ -815,7 +822,7 @@ export function SettingsDialog({ view, open, section, onSectionChange, onClose, 
   // Earlier images opens a folder picker on the computer itself; the server takes it from nowhere else.
   const atComputer = useAtComputer();
   const phoneDevice = usePhone();
-  const updateLabel = updateStatus?.error || (updateStatus?.available ? `${updateStatus.behind || 1} update${updateStatus.behind === 1 ? '' : 's'} available` : updateStatus?.ok ? 'Up to date' : 'Not checked yet');
+  const updateLabel = fromServer(updateStatus?.error) || (updateStatus?.available ? tn(updateStatus.behind || 1, '{n} update available', '{n} updates available') : updateStatus?.ok ? t('Up to date') : t('Not checked yet'));
 
   // On phones the section row scrolls sideways; keep the chosen one in view.
   React.useEffect(() => {
@@ -913,7 +920,7 @@ export function SettingsDialog({ view, open, section, onSectionChange, onClose, 
               <Row label={t("Image steps")}><NumberPicker label={t("Steps")} value={Number(prefs.defaultImageSteps)} onChange={(next) => setPrefs({ defaultImageSteps: next })} min={1} max={150} /></Row>
               <Row label={t("Video steps")}><NumberPicker label={t("Steps")} value={Number(prefs.defaultVideoSteps)} onChange={(next) => setPrefs({ defaultVideoSteps: next })} min={1} max={150} /></Row>
               <Row label={t("Video frames")}><NumberPicker label={t("Frames")} value={Number(prefs.defaultVideoFrames)} onChange={(next) => setPrefs({ defaultVideoFrames: next })} min={1} max={1000} step={4} /></Row>
-              <Row label={t("Video FPS")}><NumberPicker label={t("FPS")} value={Number(prefs.defaultFps)} onChange={(next) => setPrefs({ defaultFps: next })} min={1} max={60} /></Row>
+              <Row label={t("Video FPS")}><NumberPicker label="FPS" value={Number(prefs.defaultFps)} onChange={(next) => setPrefs({ defaultFps: next })} min={1} max={60} /></Row>
             </Group>
           </>
         ) : null}
@@ -921,12 +928,12 @@ export function SettingsDialog({ view, open, section, onSectionChange, onClose, 
         {section === 'features' ? (
           <>
           <Group>
-            <SettingsDrawer id="set-feature-upscale" title={t("Smart upscale")} description={upscaleOn ? t("On · {0}", { "0": (upscaleState.label) }) : t("Off")}>
+            <SettingsDrawer id="set-feature-upscale" title={t("Smart upscale")} description={upscaleOn ? t("On · {state}", { state: upscaleState.label }) : t("Off")}>
               <SwitchRow label={t("Smart upscale")} description={t("Shows an upscale arrow on finished images. The larger, sharper copy is saved next to the original.")} checked={upscaleOn} onChange={(next) => setPrefs({ smartUpscale: next })} />
               {upscaleOn ? (
                 <>
-                  <Row label={t("Effort")} description={effort.detail}>
-                    <Segmented label={t("Upscale effort")} value={effort.value} onChange={(next) => setPrefs({ upscaleQuality: next })} options={upscaleEfforts.map(({ value, label, scale }) => ({ value, label: `${label} ${scale}` }))} />
+                  <Row label={t("Effort")} description={t(effort.detail)}>
+                    <Segmented label={t("Upscale effort")} value={effort.value} onChange={(next) => setPrefs({ upscaleQuality: next })} options={upscaleEfforts.map(({ value, label, scale }) => ({ value, label: `${t(label)} ${scale}` }))} />
                   </Row>
                   <SwitchRow
                     label={t("Face detail pass")}
@@ -951,7 +958,7 @@ export function SettingsDialog({ view, open, section, onSectionChange, onClose, 
 
           {inpaintReleased ? (
             <Group>
-              <SettingsDrawer id="set-feature-inpaint" title={<>{t("Inpainting")}<BetaTag /></>} description={!inpaintOn ? t("Off") : inpaintModels.length ? t("On · {0} of your models can", { "0": (inpaintModels.length) }) : t("On · no model can yet")}>
+              <SettingsDrawer id="set-feature-inpaint" title={<>{t("Inpainting")}<BetaTag /></>} description={!inpaintOn ? t("Off") : inpaintModels.length ? tn(inpaintModels.length, 'On · {n} of your models can', 'On · {n} of your models can') : t("On · no model can yet")}>
                 <SwitchRow label={t("Inpainting")} description={t("A brush in a start or reference image’s menu: paint over part of it and only that part changes. Off hides the brush everywhere.")} checked={inpaintOn} onChange={(next) => setPrefs({ inpainting: next })} />
                 {inpaintOn ? (
                   <>
@@ -962,7 +969,9 @@ export function SettingsDialog({ view, open, section, onSectionChange, onClose, 
                     ) : (
                       <InpaintSuggestions onGetModels={onGetModels} />
                     )}
-                    <Row label={t("Strength and edge softness")} description={t("While a painted image is in the prompt bar, both are in {0}. Strength is there for models that take a start image.", { "0": (phoneDevice ? t("the Advanced sheet") : t("the sidebar’s Basics, under the image")) })} />
+                    <Row label={t("Strength and edge softness")} description={phoneDevice
+                      ? t("While a painted image is in the prompt bar, both are in the Advanced sheet. Strength is there for models that take a start image.")
+                      : t("While a painted image is in the prompt bar, both are in the sidebar’s Basics, under the image. Strength is there for models that take a start image.")} />
                     <InpaintDemo />
                   </>
                 ) : null}
@@ -977,7 +986,7 @@ export function SettingsDialog({ view, open, section, onSectionChange, onClose, 
             {thisComputer ? <Group title={t("Folders")}>
               <OutputFolderRow
                 savedDir={paths.outputDir || ''}
-                galleryNote={galleryLoaded ? `${gallery.length} item${gallery.length === 1 ? '' : 's'} in the gallery` : undefined}
+                galleryNote={galleryLoaded ? tn(gallery.length, '{n} item in the gallery', '{n} items in the gallery') : undefined}
                 onSave={saveOutputDirectory}
                 onOpen={openOutputFolder}
                 onCopy={(dir) => copyToClipboard(dir)}
@@ -1032,18 +1041,18 @@ export function SettingsDialog({ view, open, section, onSectionChange, onClose, 
 
         {section === 'connection' ? (
           <>
-            <Group title={t("ComfyUI")}>
+            <Group title="ComfyUI">
               <Row
                 label={comfyRestarting ? <Status tone="warn">{t("Restarting")}</Status> : health ? <Status tone={connected ? 'ok' : 'bad'}>{connected ? t("Connected") : t("Not connected")}</Status> : <Skeleton className="skeleton-text short" />}
-                description={comfyRestarting ? t("Reconnects when it’s back. {0}", { "0": (restartEta?.text || 'Usually a few seconds.') }) : health ? (connected ? health.comfyUrl : health.error || t("Start ComfyUI at {0}, then check again.", { "0": (health.comfyUrl || 'http://127.0.0.1:8188') })) : undefined}
+                description={comfyRestarting ? (restartEta?.text ? t("Reconnects when it’s back. {estimate}", { estimate: restartEta.text }) : t("Reconnects when it’s back. Usually a few seconds.")) : health ? (connected ? health.comfyUrl : fromServer(health.error) || t("Start ComfyUI at {url}, then check again.", { url: comfyUrl })) : undefined}
               >
                 {connected
-                  ? <button className="btn is-ghost" onClick={() => window.open(health?.comfyUrl || 'http://127.0.0.1:8188', '_blank')}><ExternalLink size={14} />{t("Open ComfyUI")}</button>
+                  ? <button className="btn is-ghost" onClick={() => window.open(comfyUrl, '_blank')}><ExternalLink size={14} />{t("Open ComfyUI")}</button>
                   : <button className="btn is-primary" onClick={refreshHealth} disabled={comfyRestarting}>{comfyRestarting ? t("Waiting…") : t("Check again")}</button>}
               </Row>
               {thisComputer ? (
                 <SettingsDrawer key={health && !connected ? 'off' : 'on'} id="set-comfy-address" title={t("Change address")} description={t("If ComfyUI runs on another port or computer")} defaultOpen={Boolean(health && !connected && !comfyRestarting)}>
-                  <ComfyAddressRow current={health?.comfyUrl || 'http://127.0.0.1:8188'} search={health?.comfySearch !== false} showToast={showToast} onSaved={() => { refreshHealth(); refreshModels(false); refreshWorkflows(); }} />
+                  <ComfyAddressRow current={comfyUrl} search={health?.comfySearch !== false} showToast={showToast} onSaved={() => { refreshHealth(); refreshModels(false); refreshWorkflows(); }} />
                   <ComfySearchRow enabled={health?.comfySearch !== false} onSaved={refreshHealth} />
                 </SettingsDrawer>
               ) : (
@@ -1074,9 +1083,13 @@ export function SettingsDialog({ view, open, section, onSectionChange, onClose, 
               <Group title={t("Model types")} note={t("Set the type for models that weren’t recognized or were detected wrong.")}>
                 {typedModels.map((file) => {
                   const key = `${file.source}:${file.name}`;
-                  const folder = file.source === 'checkpoint' ? 'Checkpoint' : 'Diffusion model';
-                  const how = file.via === 'choice' ? 'set by you' : file.via === 'file' ? 'read from its weights' : file.via === 'name' ? 'guessed from its name' : '';
-                  const status = [folder, file.label ? `${file.label}${how ? ` (${how})` : ''}` : '', file.reason || (file.supported ? '' : 'Not recognized. Pick a type to use it.')]
+                  const folder = file.source === 'checkpoint' ? t('Checkpoint') : t('Diffusion model');
+                  const type = !file.label ? ''
+                    : file.via === 'choice' ? t('{type} (set by you)', { type: file.label })
+                    : file.via === 'file' ? t('{type} (read from its weights)', { type: file.label })
+                    : file.via === 'name' ? t('{type} (guessed from its name)', { type: file.label })
+                    : file.label;
+                  const status = [folder, type, fromServer(file.reason) || (file.supported ? '' : t('Not recognized. Pick a type to use it.'))]
                     .filter(Boolean).join(' · ');
                   return (
                     <Row key={key} label={<span className="set-model-name" title={file.name}>{file.name.split(/[\\/]/).pop()}</span>} description={status} disabled={typeBusy === key}>
@@ -1084,7 +1097,7 @@ export function SettingsDialog({ view, open, section, onSectionChange, onClose, 
                         <StudioSelect
                           value={file.via === 'choice' ? file.choice : 'auto'}
                           onChange={(type) => setModelType(file, type)}
-                          options={[{ label: file.via === 'choice' ? 'Detect again' : file.supported ? 'Automatic' : 'Not used', value: 'auto' }, ...(modelList?.modelTypeChoices?.[file.source] || [])]}
+                          options={[{ label: file.via === 'choice' ? t('Detect again') : file.supported ? t('Automatic') : t('Not used'), value: 'auto' }, ...(modelList?.modelTypeChoices?.[file.source] || [])]}
                         />
                       </div>
                     </Row>
@@ -1094,7 +1107,7 @@ export function SettingsDialog({ view, open, section, onSectionChange, onClose, 
             ) : null}
             <Group title={t("Installed")}>
               <Row
-                label={models ? t("{0} image · {1} video", { "0": (models.imageModels.length), "1": (models.videoModels.length) }) : <Skeleton className="skeleton-text short" />}
+                label={models ? t("{images} image · {videos} video", { images: models.imageModels.length, videos: models.videoModels.length }) : <Skeleton className="skeleton-text short" />}
                 description={t("Rescan finds models and workflows added since ComfyUI started.")}
               >
                 <button className="btn" onClick={() => { refreshModels(); refreshWorkflows(); }}><RefreshCw size={14} />{t("Rescan")}</button>
@@ -1113,28 +1126,35 @@ export function SettingsDialog({ view, open, section, onSectionChange, onClose, 
               {/* What staying local means, in numbers: everything made here stays here. */}
               {stats ? (
                 <p className="about-value">
-                  {stats.outputs.toLocaleString()} {stats.videos ? t("images and videos") : stats.outputs === 1 ? t("image") : t("images")}{t("made here · none uploaded · no telemetry")}</p>
+                  {stats.videos
+                    ? tn(stats.outputs, '{n} images and videos made here · none uploaded · no telemetry', '{n} images and videos made here · none uploaded · no telemetry')
+                    : tn(stats.outputs, '{n} image made here · none uploaded · no telemetry', '{n} images made here · none uploaded · no telemetry')}
+                </p>
               ) : null}
               <div className="about-meta">
                 {appVersion ? (
                   sinceRelease?.commits
-                    ? <span title={t("{0} commit{1} since the {2} release", { "0": (sinceRelease.commits), "1": (sinceRelease.commits === 1 ? t("") : t("s")), "2": (sinceRelease.tag) })}>v{appVersion} + {sinceRelease.commits}</span>
+                    ? <span title={tn(sinceRelease.commits, '{n} commit since the {tag} release', '{n} commits since the {tag} release', { tag: sinceRelease.tag })}>v{appVersion} + {sinceRelease.commits}</span>
                     : <span>v{appVersion}</span>
                 ) : null}
-                {updateStatus?.current ? <span>{updateStatus.branch || t("main")} · {String(updateStatus.current).slice(0, 7)}</span> : null}
+                {/* i18n-ignore: a branch name */}
+                {updateStatus?.current ? <span>{updateStatus.branch || 'main'} · {String(updateStatus.current).slice(0, 7)}</span> : null}
                 <span>{t("MIT licensed")}</span>
               </div>
             </section>
 
-            <Group title={t("Stats")} note={stats && stats.outputs ? <>{t("Since")}{" "}{formatDay(stats.firstAt)} · {stats.activeDays}{t("active day")}{stats.activeDays === 1 ? '' : 's'}{stats.busiestCount > 1 ? <>{t("· busiest day")}{" "}{formatDay(stats.busiestDay)}{t("with")}{" "}{stats.busiestCount}</> : null}.</> : undefined}>
+            <Group title={t("Stats")} note={!stats?.outputs ? undefined
+              : stats.busiestCount > 1
+                ? tn(stats.activeDays, 'Since {date} · {n} active day · busiest day {busiest} with {count}.', 'Since {date} · {n} active days · busiest day {busiest} with {count}.', { date: formatDay(stats.firstAt), busiest: formatDay(stats.busiestDay), count: stats.busiestCount })
+                : tn(stats.activeDays, 'Since {date} · {n} active day.', 'Since {date} · {n} active days.', { date: formatDay(stats.firstAt) })}>
               <div className="about-stats">
                 {[
-                  { value: stats ? compact(stats.outputs) : null, label: t("Outputs"), hint: stats ? `${compact(stats.images)} images · ${compact(stats.videos)} videos` : '' },
-                  { value: stats ? formatDuration(stats.renderMs) : null, label: t("Rendering"), hint: stats?.upscales ? `${compact(stats.upscales)} upscaled` : 'time in ComfyUI' },
-                  { value: stats ? `${compact(stats.megapixels)} MP` : null, label: t("Pixels made"), hint: 'megapixels' },
-                  { value: stats ? `${stats.currentStreak} day${stats.currentStreak === 1 ? '' : 's'}` : null, label: t("Current streak"), hint: stats?.currentStreak ? '' : 'starts with today’s first image' },
-                  { value: stats ? `${stats.longestStreak} day${stats.longestStreak === 1 ? '' : 's'}` : null, label: t("Longest streak"), hint: '' },
-                  { value: stats ? (topWorkflowName || '—') : null, label: t("Most used"), hint: stats?.topWorkflowCount ? `${compact(stats.topWorkflowCount)} outputs` : '' }
+                  { value: stats ? compact(stats.outputs) : null, label: t("Outputs"), hint: stats ? `${tn(stats.images, '{n} image', '{n} images', { n: compact(stats.images) })} · ${tn(stats.videos, '{n} video', '{n} videos', { n: compact(stats.videos) })}` : '' },
+                  { value: stats ? formatDuration(stats.renderMs) : null, label: t("Rendering"), hint: stats?.upscales ? tn(stats.upscales, '{n} upscaled', '{n} upscaled', { n: compact(stats.upscales) }) : t('time in ComfyUI') },
+                  { value: stats ? `${compact(stats.megapixels)} MP` : null, label: t("Pixels made"), hint: t('megapixels') },
+                  { value: stats ? tn(stats.currentStreak, '{n} day', '{n} days') : null, label: t("Current streak"), hint: stats?.currentStreak ? '' : t('starts with today’s first image') },
+                  { value: stats ? tn(stats.longestStreak, '{n} day', '{n} days') : null, label: t("Longest streak"), hint: '' },
+                  { value: stats ? (topWorkflowName || '—') : null, label: t("Most used"), hint: stats?.topWorkflowCount ? tn(stats.topWorkflowCount, '{n} output', '{n} outputs', { n: compact(stats.topWorkflowCount) }) : '' }
                 ].map((tile) => (
                   <div className="about-stat" key={tile.label}>
                     <strong title={typeof tile.value === 'string' ? tile.value : undefined}>{tile.value ?? <Skeleton className="skeleton-text short" />}</strong>
@@ -1182,7 +1202,9 @@ export function SettingsDialog({ view, open, section, onSectionChange, onClose, 
                 <strong>{t("Make HEISS better.")}</strong>
                 <p>{t("Report a bug or suggest an idea on the public board.")}</p>
                 <div className="feedback-hero-actions">
-                  <button type="button" className="feedback-hero-post" onClick={() => openFeedback({ from: 'settings' })}>{t("New post")}{" "}<span><Plus size={14} strokeWidth={2.4} /></span>
+                  <button type="button" className="feedback-hero-post" onClick={() => openFeedback({ from: 'settings' })}>
+                    {/* i18n-ignore: the plus is an icon */}
+                    {t("New post")}{" "}<span><Plus size={14} strokeWidth={2.4} /></span>
                   </button>
                   <a className="feedback-hero-link" href={boardUrl} target="_blank" rel="noreferrer">{t("View board")}{" "}<ArrowUpRight size={14} /></a>
                 </div>
@@ -1205,7 +1227,7 @@ export function SettingsDialog({ view, open, section, onSectionChange, onClose, 
               <div className="about-links">
                 <a href={githubUrl} target="_blank" rel="noreferrer"><Github size={15} /><span>{t("Source on GitHub")}</span><ExternalLink size={12} /></a>
                 <a href={boardUrl} target="_blank" rel="noreferrer"><MessageSquarePlus size={15} /><span>{t("Feedback board")}</span><ExternalLink size={12} /></a>
-                <a href={discordUrl} target="_blank" rel="noreferrer"><DiscordIcon size={15} /><span>{t("Discord")}</span><ExternalLink size={12} /></a>
+                <a href={discordUrl} target="_blank" rel="noreferrer"><DiscordIcon size={15} /><span>Discord</span><ExternalLink size={12} /></a>
                 <a href="https://heiss-ui.vercel.app/" target="_blank" rel="noreferrer"><Globe size={15} /><span>{t("Website")}</span><ExternalLink size={12} /></a>
                 <a href={`${githubUrl}/blob/main/LICENSE`} target="_blank" rel="noreferrer"><Scale size={15} /><span>{t("MIT license")}</span><ExternalLink size={12} /></a>
                 <a href={`${githubUrl}/blob/main/CHANGELOG.md`} target="_blank" rel="noreferrer"><ScrollText size={15} /><span>{t("Changelog")}</span><ExternalLink size={12} /></a>
@@ -1214,10 +1236,10 @@ export function SettingsDialog({ view, open, section, onSectionChange, onClose, 
 
             <Group title={t("Credits")}>
               <Row label={t("J-AI Studio by Jasper")} description={t("HEISS UI started as a fork of J-AI Studio. The prompt-first idea and much of the foundation are his work.")}>
-                <a className="btn is-ghost" href="https://github.com/jasperdevs/J-AI-Studio" target="_blank" rel="noreferrer"><ExternalLink size={13} />{t("J-AI Studio")}</a>
+                <a className="btn is-ghost" href="https://github.com/jasperdevs/J-AI-Studio" target="_blank" rel="noreferrer"><ExternalLink size={13} />J-AI Studio</a>{/* i18n-ignore */}
               </Row>
-              <Row label={t("ComfyUI")} description={t("Renders every image and video.")}>
-                <a className="btn is-ghost" href="https://github.com/comfyanonymous/ComfyUI" target="_blank" rel="noreferrer"><ExternalLink size={13} />{t("ComfyUI")}</a>
+              <Row label="ComfyUI" description={t("Renders every image and video.")}>
+                <a className="btn is-ghost" href="https://github.com/comfyanonymous/ComfyUI" target="_blank" rel="noreferrer"><ExternalLink size={13} />ComfyUI</a>
               </Row>
             </Group>
           </>

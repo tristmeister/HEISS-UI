@@ -1,4 +1,4 @@
-import { t } from '../i18n/core.js';
+import { fromServer, t, tn } from '../i18n/core.js';
 import { useLanguage } from '../i18n/react';
 import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
@@ -24,6 +24,7 @@ function heroStageFor(hidden: HiddenState): VaultHeroStage {
 function UnlockControls({ hidden, autoFocus = false, compact = false }: { hidden: HiddenState; autoFocus?: boolean; compact?: boolean }) {
   useLanguage();
   const { support, usablePasskey, unlockStage, unlockError } = hidden;
+  const method = support?.label ? t(support.label) : "";
   const biometric = Boolean(usablePasskey && support?.available);
   const [usePassword, setUsePassword] = useState(!biometric);
   const [password, setPassword] = useState("");
@@ -51,7 +52,7 @@ function UnlockControls({ hidden, autoFocus = false, compact = false }: { hidden
       {biometric && !usePassword ? (
         <button type="button" className="hidden-unlock-primary" onClick={() => hidden.unlockBiometric()} disabled={working}>
           <Fingerprint size={17} />
-          <span>{unlockStage === "asking" ? t("Waiting for {0}…", { "0": (support?.label) }) : unlockStage === "checking" ? t("Opening…") : t("Unlock with {0}", { "0": (support?.label) })}</span>
+          <span>{unlockStage === "asking" ? t("Waiting for {method}…", { method }) : unlockStage === "checking" ? t("Opening…") : t("Unlock with {method}", { method })}</span>
         </button>
       ) : (
         <form className={cn("hidden-unlock-field", unlockStage === "failed" && "is-wrong")} onSubmit={(event) => { event.preventDefault(); submit(); }}>
@@ -71,10 +72,10 @@ function UnlockControls({ hidden, autoFocus = false, compact = false }: { hidden
         </form>
       )}
       <div className="hidden-unlock-meta" aria-live="polite">
-        {unlockStage === "failed" && unlockError ? <span className="is-error">{unlockError}</span> : null}
+        {unlockStage === "failed" && unlockError ? <span className="is-error">{fromServer(unlockError)}</span> : null}
         {biometric ? (
           <button type="button" className="hidden-unlock-switch" onClick={() => { setUsePassword((value) => !value); hidden.setUnlockStage("idle"); }}>
-            {usePassword ? t("Use {0}", { "0": (support?.label) }) : t("Use password")}
+            {usePassword ? t("Use {method}", { method }) : t("Use password")}
           </button>
         ) : null}
       </div>
@@ -114,7 +115,7 @@ export function HiddenLockScreen({ hidden, onLeave, onSetup }: { hidden: HiddenS
           <h2>{notSetUp ? t("Hidden") : stage === "opening" ? t("Unlocked") : t("Hidden is locked")}</h2>
           <p>{notSetUp
             ? atComputer ? t("Images you keep to yourself, encrypted on this computer.") : t("Images you keep to yourself. Set up Hidden on the computer running HEISS UI.")
-            : hidden.usablePasskey && hidden.support?.available ? t("Unlock with {0} or your password.", { "0": (hidden.support.label) }) : t("Enter your password to unlock.")}</p>
+            : hidden.usablePasskey && hidden.support?.available ? t("Unlock with {method} or your password.", { method: t(hidden.support.label) }) : t("Enter your password to unlock.")}</p>
           <div className="empty-actions">
             {notSetUp && !atComputer ? <div className="hidden-unlock-spacer" /> : notSetUp ? (
               <div className="hidden-unlock">
@@ -134,7 +135,7 @@ export function HiddenUnlockSheet({ hidden }: { hidden: HiddenState }) {
   useLanguage();
   const stage = heroStageFor(hidden);
   const busy = hidden.unlockStage === "asking" || hidden.unlockStage === "checking" || hidden.unlockStage === "opening";
-  const what = hidden.intent?.kind === "hide" ? `to hide ${hidden.intent.items.length === 1 ? "this image" : `these ${hidden.intent.items.length} images`}` : hidden.intent?.kind === "generate" ? "to generate into it" : "";
+  const what = hidden.intent?.kind === "hide" ? tn(hidden.intent.items.length, "Unlock to hide this image.", "Unlock to hide these {n} images.") : hidden.intent?.kind === "generate" ? t("Unlock to generate into it.") : t("Hidden is locked.");
   return (
     <Modal
       open={hidden.unlockOpen}
@@ -144,7 +145,7 @@ export function HiddenUnlockSheet({ hidden }: { hidden: HiddenState }) {
       className="upscale-modal hidden-modal hidden-unlock-modal"
       hero={<div className="upscale-hero-wrap hidden-hero-wrap is-short"><VaultHero className="upscale-hero hidden-hero" stage={stage} /></div>}
       title={stage === "unlocking" ? t("Unlocked") : t("Unlock Hidden")}
-      description={stage === "unlocking" ? t("Opening…") : what ? t("Unlock {0}.", { "0": (what) }) : t("Hidden is locked.")}
+      description={stage === "unlocking" ? t("Opening…") : what}
     >
       {stage !== "unlocking" ? <UnlockControls hidden={hidden} autoFocus compact /> : <div className="hidden-unlock-spacer" />}
     </Modal>

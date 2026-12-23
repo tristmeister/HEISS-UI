@@ -1,4 +1,4 @@
-import { t } from '../i18n/core.js';
+import { fromServer, t, tn } from '../i18n/core.js';
 import { useLanguage } from '../i18n/react';
 import React from "react";
 import { createPortal } from "react-dom";
@@ -35,6 +35,26 @@ const spring = { type: "spring", duration: 0.38, bounce: 0.12 } as const;
 
 function assetImage(asset: ReferenceAsset) {
   return asset.thumbnailUrl || asset.url || "";
+}
+
+/**
+ * What an input holds, as it reads inside a sentence ("Remove start image").
+ * The server names the ones it makes; a custom workflow's own labels stay as they are.
+ */
+function inSentence(input: MediaInput) {
+  const label = input.label || "Reference image";
+  const number = /^Reference (\d+)$/.exec(label)?.[1];
+  if (number) return t("reference {number}", { number });
+  if (label === "Reference image") return t("reference image");
+  if (label === "Start image") return t("start image");
+  return label.toLowerCase();
+}
+
+/** The same input as a label of its own. */
+function inputLabel(input: MediaInput) {
+  const label = input.role === "start" ? "Start image" : input.label || "Reference image";
+  const number = /^Reference (\d+)$/.exec(label)?.[1];
+  return number ? t("Reference {number}", { number }) : fromServer(label);
 }
 
 function moveGridFocus(event: React.KeyboardEvent<HTMLButtonElement>, index: number) {
@@ -85,7 +105,7 @@ function ReferencePopover({ input, selected, anchor, popRef, dropActive, dropped
   const [pages, setPages] = React.useState<Record<PickerTab, PageState>>({ generation: emptyPage(), hidden: emptyPage(), upload: emptyPage() });
   const [selectingId, setSelectingId] = React.useState("");
   const uploadInput = React.useRef<HTMLInputElement>(null);
-  const label = (input.label || "Reference image").toLowerCase();
+  const label = inSentence(input);
   const [newId, setNewId] = React.useState("");
 
   // Pinned above the prompt bar. It lives in <body>, not inside the bar, because
@@ -130,7 +150,7 @@ function ReferencePopover({ input, selected, anchor, popRef, dropActive, dropped
         }
       }));
     } catch (error) {
-      setPages((current) => ({ ...current, [target]: { ...current[target], loading: false, loaded: true, error: error instanceof Error ? error.message : "Couldn’t load images" } }));
+      setPages((current) => ({ ...current, [target]: { ...current[target], loading: false, loaded: true, error: error instanceof Error ? error.message : t("Couldn’t load images") } }));
     }
   }, []);
 
@@ -158,7 +178,7 @@ function ReferencePopover({ input, selected, anchor, popRef, dropActive, dropped
       onSelect(resolved);
       onClose();
     } catch (error) {
-      onError?.(error instanceof Error ? error.message : "Couldn’t use this image");
+      onError?.(error instanceof Error ? fromServer(error.message) : t("Couldn’t use this image"));
     } finally {
       setSelectingId("");
     }
@@ -173,7 +193,7 @@ function ReferencePopover({ input, selected, anchor, popRef, dropActive, dropped
       setPages((current) => ({ ...current, upload: { ...current.upload, items: current.upload.items.filter((item) => item.id !== asset.id) } }));
       onDeleted(asset);
     } catch (error) {
-      onError?.(error instanceof Error ? error.message : "Couldn’t delete the upload");
+      onError?.(error instanceof Error ? fromServer(error.message) : t("Couldn’t delete the upload"));
     }
   }
 
@@ -188,7 +208,7 @@ function ReferencePopover({ input, selected, anchor, popRef, dropActive, dropped
       className={cn("reference-popover", dropActive && "is-drop-target", asSheet && "is-sheet")}
       style={asSheet ? undefined : { left: box.left, width: box.width, bottom: box.bottom }}
       role="dialog"
-      aria-label={t("Choose {0}", { "0": (label) })}
+      aria-label={t("Choose {label}", { label })}
       aria-busy={upload.busy || Boolean(selectingId) || undefined}
       data-open-surface
       initial={{ opacity: 0, y: 10, scale: 0.97, filter: "blur(4px)" }}
@@ -224,7 +244,7 @@ function ReferencePopover({ input, selected, anchor, popRef, dropActive, dropped
             {Array.from({ length: 12 }, (_, index) => <div className="reference-skeleton" key={index} />)}
           </div>
         ) : page.error && !page.items.length ? (
-          <div className="reference-empty"><ImageIcon size={22} /><strong>{t("Images unavailable")}</strong><p>{page.error}</p><button className="btn" onClick={() => load(tab)}>{t("Try again")}</button></div>
+          <div className="reference-empty"><ImageIcon size={22} /><strong>{t("Images unavailable")}</strong><p>{fromServer(page.error)}</p><button className="btn" onClick={() => load(tab)}>{t("Try again")}</button></div>
         ) : !page.items.length ? (
           <div className="reference-empty">
             <ImageIcon size={22} />
@@ -251,7 +271,7 @@ function ReferencePopover({ input, selected, anchor, popRef, dropActive, dropped
                       data-reference-index={index}
                       className="reference-tile-select"
                       aria-pressed={isSelected}
-                      aria-label={`${isSelected ? "Selected: " : ""}${asset.name}`}
+                      aria-label={isSelected ? t("Selected: {name}", { name: asset.name }) : asset.name}
                       onKeyDown={(event) => moveGridFocus(event, index)}
                       onClick={() => choose(asset)}
                       disabled={Boolean(selectingId || upload.busy)}
@@ -259,7 +279,7 @@ function ReferencePopover({ input, selected, anchor, popRef, dropActive, dropped
                       <SafeImg src={assetImage(asset)} loading="lazy" draggable={false} fallback={<ImageIcon size={16} />} />
                       {isSelected ? <i className="reference-tile-check"><Check size={12} strokeWidth={3} /></i> : null}
                     </button>
-                    {asset.source === "upload" ? <button type="button" className="reference-tile-delete" aria-label={t("Delete {0}", { "0": (asset.name) })} onClick={(event) => removeUpload(event, asset)}><Trash2 size={13} /></button> : null}
+                    {asset.source === "upload" ? <button type="button" className="reference-tile-delete" aria-label={t("Delete {name}", { name: asset.name })} onClick={(event) => removeUpload(event, asset)}><Trash2 size={13} /></button> : null}
                     {selectingId === asset.id ? <span className="reference-tile-busy"><LoaderCircle className="spin" size={16} /></span> : null}
                   </motion.div>
                 );
@@ -272,7 +292,7 @@ function ReferencePopover({ input, selected, anchor, popRef, dropActive, dropped
       <AnimatePresence>
         {dropActive ? (
           <motion.div key="drop" className="reference-drop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.16 }}>
-            <DropBadge text="Drop to upload" />
+            <DropBadge text={t("Drop to upload")} />
           </motion.div>
         ) : null}
       </AnimatePresence>
@@ -283,7 +303,6 @@ function ReferencePopover({ input, selected, anchor, popRef, dropActive, dropped
 
 /** The shared drop affordance: an icon that lifts toward the pointer and a label. */
 function DropBadge({ text }: { text: string }) {
-  useLanguage();
   return (
     <div className="drop-badge">
       <span className="drop-badge-icon"><Upload size={18} /></span>
@@ -347,7 +366,6 @@ const foldEase = "cubic-bezier(.16, 1, .3, 1)";
  * instead of jumping. Folded, it can't be reached by pointer, keyboard or screen reader.
  */
 function Fold({ shown, children, gap = 6 }: { shown: boolean; children: React.ReactNode; gap?: number }) {
-  useLanguage();
   const ref = React.useRef<HTMLSpanElement>(null);
   const was = React.useRef(shown);
   // Its width while shown, kept up to date: once folded (width 0) its content can be squeezed.
@@ -379,7 +397,7 @@ function Fold({ shown, children, gap = 6 }: { shown: boolean; children: React.Re
   return <span ref={ref} className={cn("ref-fold", !shown && "is-folded")} style={{ "--fold-gap": `${-gap}px` } as React.CSSProperties} aria-hidden={!shown || undefined}>{children}</span>;
 }
 
-const fullMessage = (max: number) => `Up to ${max} references. Remove one to add another`;
+const fullMessage = (max: number) => tn(max, "Up to {n} reference. Remove one to add another", "Up to {n} references. Remove one to add another");
 
 /** The + for another reference: greyed, with why, once every slot is used. */
 function AddMore({ max, add, className, size = 15 }: { max: number; add: ReferenceStack["add"]; className: string; size?: number }) {
@@ -431,7 +449,7 @@ function ReferenceSlot({ input, selected, open, busy, progress, fresh, paint, ro
   const [broken, setBroken] = React.useState(false);
   React.useEffect(() => { setBroken(false); }, [image]);
   const required = Boolean(input.required || (input.min || 0) > 0);
-  const label = input.label || "Reference image";
+  const label = inSentence(input);
   const isStart = input.role === "start";
   // Only the first slot introduces itself: a later one appears after each picture, and spelling
   // it out every time would make the row jump.
@@ -476,12 +494,12 @@ function ReferenceSlot({ input, selected, open, busy, progress, fresh, paint, ro
     // The label is always rendered; a grid track animates it open and shut.
     const expanded = !introduced || required || open;
     return (
-      <Tip content={expanded ? t("Choose a {0}, or drop one on the prompt", { "0": (label.toLowerCase()) }) : t("Add {0}", { "0": (label.toLowerCase()) })}>
+      <Tip content={expanded ? t("Choose a {label}, or drop one on the prompt", { label }) : t("Add {label}", { label })}>
         <button
           type="button"
           data-open-trigger
           className={cn("ref-chip ref-add", expanded && "is-expanded", required && "is-required", open && "is-open")}
-          aria-label={t("Add {0}{1}", { "0": (label.toLowerCase()), "1": (required ? t(", required") : t("")) })}
+          aria-label={required ? t("Add {label}, required", { label }) : t("Add {label}", { label })}
           aria-expanded={open}
           onClick={onOpen}
         >
@@ -498,7 +516,8 @@ function ReferenceSlot({ input, selected, open, busy, progress, fresh, paint, ro
   const menu = Boolean(role || paint || stack);
   const many = Boolean(stack?.items.length);
   const editing = role?.value === "edit";
-  const name = editing ? `Picture to edit: ${referenceName(selected.name)}` : `${isStart ? "Start image" : label}: ${referenceName(selected.name)}${guide ? " · Not edited, only drawn from" : ""}`;
+  const name = referenceName(selected.name);
+  const holds = editing ? t("Picture to edit: {name}", { name }) : t("{label}: {name}", { label: inputLabel(input), name });
   const stackOpen = Boolean(stack && (stack.add?.open || stack.items.some((item) => item.open)));
   return (
     <div
@@ -517,7 +536,7 @@ function ReferenceSlot({ input, selected, open, busy, progress, fresh, paint, ro
             <Tip content={paint.masked ? t("Change the painted part") : t("Paint over a part to change only that")}>
               <button type="button" className={cn("ref-menu-paint", paint.masked && "is-masked", paint.open && "is-active")} aria-label={paint.masked ? t("Edit the painted part") : t("Paint the part to change")} aria-pressed={paint.open} tabIndex={paint.hidden ? -1 : undefined} onClick={paint.onOpen}>
                 <Brush size={17} />
-                <span className="ref-menu-paint-label"><span>{coarsePointer() ? t("Tap") : t("Click")}{t("to inpaint")}</span></span>
+                <span className="ref-menu-paint-label"><span>{coarsePointer() ? t("Tap to inpaint") : t("Click to inpaint")}</span></span>
               </button>
             </Tip>
           </span>
@@ -536,20 +555,25 @@ function ReferenceSlot({ input, selected, open, busy, progress, fresh, paint, ro
         const src = assetImage(item.asset);
         return <i key={item.input.id} className={cn("ref-deck-card", `is-${index + 1}`)} aria-hidden="true" style={src ? { backgroundImage: `url("${src.replace(/"/g, "%22")}")` } : undefined} />;
       })}
-      <Tip content={t("{0} · Click to change", { "0": (name) })}>
-        <button type="button" data-open-trigger className="ref-thumb" onClick={onOpen} aria-label={t("Change {0}, currently {1}", { "0": (label.toLowerCase()), "1": (selected.name) })} aria-expanded={open}>
+      <Tip content={changeTip(holds, guide && !editing)}>
+        <button type="button" data-open-trigger className="ref-thumb" onClick={onOpen} aria-label={t("Change {label}, currently {name}", { label, name: selected.name })} aria-expanded={open}>
           {image && !broken ? <img src={image} alt="" draggable={false} onError={() => setBroken(true)} /> : selected.source === "vault" ? <LockKeyhole size={14} /> : <ImageIcon size={15} />}
         </button>
       </Tip>
       {/* Remove on the thumbnail's corner, where it's expected and far from Edit | Reference; Undo is in its toast. */}
-      <Tip content={t("Remove {0}", { "0": (label.toLowerCase()) })}>
-        <button type="button" className="ref-thumb-remove" aria-label={t("Remove {0}", { "0": (label.toLowerCase()) })} onClick={onRemove}><X size={10} strokeWidth={2.8} /></button>
+      <Tip content={t("Remove {label}", { label })}>
+        <button type="button" className="ref-thumb-remove" aria-label={t("Remove {label}", { label })} onClick={onRemove}><X size={10} strokeWidth={2.8} /></button>
       </Tip>
       {paint?.masked ? <i className="ref-mask-badge" aria-hidden="true"><Brush size={9} strokeWidth={2.6} /></i> : null}
       {/* The picture being edited is the one that's different from the rest: Ref leaves every image a plain reference. */}
       {role ? <i className={cn("ref-role-badge", editing && "is-on")} aria-hidden="true">{t("EDIT")}</i> : null}
     </div>
   );
+}
+
+/** The tip on a reference's thumbnail: what it holds and, in Edit, that it's only drawn from. */
+function changeTip(reference: string, guide: boolean) {
+  return guide ? t("{reference} · Not edited, only drawn from · Click to change", { reference }) : t("{reference} · Click to change", { reference });
 }
 
 /** Edit | Reference: one thumb slides between the two, like the size menu's tabs. */
@@ -572,17 +596,18 @@ export function RoleSwitch({ role, many, className }: { role: ReferenceRoleContr
 function StackThumb({ item, number, guide }: { item: StackItem; number: number; /** Edit: it isn't changed, only drawn from. */ guide: boolean }) {
   useLanguage();
   const src = assetImage(item.asset);
+  const label = t("Reference {number}", { number });
   const [broken, setBroken] = React.useState(false);
   React.useEffect(() => { setBroken(false); }, [src]);
   return (
     <span className={cn("ref-stack-item", item.open && "is-open", item.fresh && "is-new")}>
-      <Tip content={t("Reference {0}: {1}{2} · Click to change", { "0": (number), "1": (referenceName(item.asset.name)), "2": (guide ? t(" · Not edited, only drawn from") : t("")) })}>
-        <button type="button" data-open-trigger className="ref-stack-thumb" aria-label={t("Change reference {0}, currently {1}", { "0": (number), "1": (item.asset.name) })} aria-expanded={item.open} onClick={item.onOpen}>
+      <Tip content={changeTip(t("{label}: {name}", { label, name: referenceName(item.asset.name) }), guide)}>
+        <button type="button" data-open-trigger className="ref-stack-thumb" aria-label={t("Change reference {number}, currently {name}", { number, name: item.asset.name })} aria-expanded={item.open} onClick={item.onOpen}>
           {item.busy ? <LoaderCircle className="spin" size={14} /> : src && !broken ? <img src={src} alt="" draggable={false} onError={() => setBroken(true)} /> : item.asset.source === "vault" ? <LockKeyhole size={13} /> : <ImageIcon size={14} />}
         </button>
       </Tip>
-      <Tip content={t("Remove reference {0}", { "0": (number) })}>
-        <button type="button" className="ref-stack-remove" aria-label={t("Remove reference {0}", { "0": (number) })} onClick={item.onRemove}><X size={9} strokeWidth={2.8} /></button>
+      <Tip content={t("Remove reference {number}", { number })}>
+        <button type="button" className="ref-stack-remove" aria-label={t("Remove reference {number}", { number })} onClick={item.onRemove}><X size={9} strokeWidth={2.8} /></button>
       </Tip>
     </span>
   );
@@ -707,7 +732,7 @@ export function ReferenceSlots({ inputs, inpaint = null, role = null, selected, 
   React.useEffect(() => {
     if (openSlot && !usableIds.split(" ").includes(openSlot)) setOpenSlot("");
   }, [openSlot, usableIds]);
-  const blockedMessage = editOnly ? "Edit changes one picture. Switch to Reference to add more" : fullMessage(maxReferences);
+  const blockedMessage = editOnly ? t("Edit changes one picture. Switch to Reference to add more") : fullMessage(maxReferences);
 
   // What the window's drag/paste listeners and a finishing upload read: always this render's.
   // (Through a ref, so a parent's new onError each render doesn't re-add the listeners, which
@@ -715,7 +740,7 @@ export function ReferenceSlots({ inputs, inpaint = null, role = null, selected, 
   const live = React.useRef<{ upload: (file: File | undefined, slot: string) => Promise<ReferenceAsset | null>; targetSlot: () => string; openSlot: string; blockedMessage: string; usableIds: string; onError?: (message: string) => void }>(null!);
   const upload = React.useCallback(async (file: File | undefined, slot: string) => {
     if (!file || !slot || uploadSlot) return null;
-    if (!isImageFile(file)) { live.current.onError?.("Choose an image file"); return null; }
+    if (!isImageFile(file)) { live.current.onError?.(t("Choose an image file")); return null; }
     setUploadSlot(slot);
     setProgress(0);
     try {
@@ -728,7 +753,7 @@ export function ReferenceSlots({ inputs, inpaint = null, role = null, selected, 
       window.setTimeout(() => setFreshSlot(""), inputs.find((input) => input.id === slot)?.follows ? 1600 : 700);
       return asset;
     } catch (error) {
-      live.current.onError?.(error instanceof Error ? error.message : "Couldn’t upload the image");
+      live.current.onError?.(error instanceof Error ? fromServer(error.message) : t("Couldn’t upload the image"));
       return null;
     } finally {
       setUploadSlot("");
@@ -823,7 +848,7 @@ export function ReferenceSlots({ inputs, inpaint = null, role = null, selected, 
     const before = selected.slice();
     const left = ids(before.filter((item) => item.slot !== input.id));
     onRemove(input.id);
-    if (asset) showToastTone(t("Removed {0}", { "0": ((input.label || "reference image").toLowerCase()) }), "removed", { action: { label: t("Undo"), onClick: () => {
+    if (asset) showToastTone(t("Removed {label}", { label: inSentence(input) }), "removed", { action: { label: t("Undo"), onClick: () => {
       if (ids(selectedNow.current) !== left) { showToastTone(t("The references changed since, so there’s nothing to undo"), "default"); return; }
       before.forEach((item) => onSelect(item.slot, item.asset));
     } } });
@@ -918,7 +943,7 @@ export function ReferenceSlots({ inputs, inpaint = null, role = null, selected, 
         ) : null}
       </AnimatePresence>
       <div ref={overlayRef} className={cn("composer-drop", dropTarget === "prompt" && "is-active", landing && "is-landing")} aria-hidden={dropTarget !== "prompt"}>
-        <DropBadge text={inputs.length === 1 && inputs[0].role === "start" ? "Drop to start from this image" : inputs.length > 1 ? "Drop to use as a reference" : "Drop to use as reference"} />
+        <DropBadge text={inputs.length === 1 && inputs[0].role === "start" ? t("Drop to start from this image") : inputs.length > 1 ? t("Drop to use as a reference") : t("Drop to use as reference")} />
       </div>
     </div>
   );

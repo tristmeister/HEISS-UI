@@ -1,4 +1,4 @@
-import { t } from '../i18n/core.js';
+import { t, tn } from '../i18n/core.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { runTitle, type GalleryGroups, type Run } from './runs';
 import type { ShowToast } from './toast';
@@ -75,7 +75,7 @@ export function useRunSettling(groups: GalleryGroups, { enabled, showToast }: { 
     settledRef.current = next;
     setSettled(next);
     if (!folded.length) return;
-    showToast(folded.length === 1 ? "Stacked similar images" : `Stacked ${folded.length} groups of similar images`, "default", {
+    showToast(tn(folded.length, "Stacked similar images", "Stacked {n} groups of similar images"), "default", {
       description: folded.length === 1 ? runTitle(folded[0]) : folded.map(runTitle).slice(0, 3).join(" · "),
       action: {
         label: t("Undo"),

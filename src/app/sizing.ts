@@ -1,4 +1,5 @@
 import type { AspectPreset } from './types';
+import { formatNumber } from '../i18n/core.js';
 
 /* ---------------------------------------------------------------------------
    Sizes and ratios for the size menu: naming a ratio, fitting a ratio to an
@@ -48,7 +49,8 @@ export function formatMp(value: number) {
 /** "1.0 MP", "2.4 MP": an area people can compare at a glance. */
 export function megapixels({ width, height }: Size) {
   const value = (width * height) / MEGAPIXEL;
-  return `${value >= 10 ? Math.round(value) : value.toFixed(1)} MP`;
+  const digits = value >= 10 ? 0 : 1;
+  return `${formatNumber(value, { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: false })} MP`;
 }
 
 /** Whether two sizes have the same shape, within half a percent. */

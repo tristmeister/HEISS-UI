@@ -1,5 +1,5 @@
-import { t } from '../i18n/core.js';
-import { useLanguage } from '../i18n/react';
+import { formatList, fromServer, msg, t } from '../i18n/core.js';
+import { rich, useLanguage } from '../i18n/react';
 import React, { useEffect, useState } from 'react';
 import { Check, ExternalLink, FolderOpen, RefreshCw } from 'lucide-react';
 import { Modal } from './Modal';
@@ -18,9 +18,9 @@ import type { ShowToast } from './toast';
 const seedvr2Pack = { id: "seedvr2", name: "SeedVR2", repository: "https://github.com/numz/ComfyUI-SeedVR2_VideoUpscaler.git", search: "SeedVR2" };
 
 const STEPS = [
-  { label: "Nodes", stages: ["checking", "offline", "nodes"] },
-  { label: "Model", stages: ["models", "downloading", "error"] },
-  { label: "Check", stages: ["verifying"] }
+  { label: msg("Nodes"), stages: ["checking", "offline", "nodes"] },
+  { label: msg("Model"), stages: ["models", "downloading", "error"] },
+  { label: msg("Check##step"), stages: ["verifying"] }
 ] as const;
 
 /** Three steps joined by a dotted run of cells; the active one smoulders. */
@@ -44,7 +44,6 @@ function SetupSteps({ stage }: { stage: UpscaleSetupStage }) {
 
 /** A progress bar cut into cells, so it reads as the same material as the hero. */
 export function CellBar({ value, tone = "ember" }: { value: number; tone?: "ember" | "done" }) {
-  useLanguage();
   return (
     <div className={cn("cell-bar", tone === "done" && "is-done")} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(value * 100)}>
       <div style={{ width: `${Math.max(0, Math.min(1, value)) * 100}%` }} />
@@ -65,28 +64,29 @@ export function Watcher({ children, lastChecked }: React.PropsWithChildren<{ las
     <div className="upscale-watcher" role="status">
       <i aria-hidden="true" />
       <span>{children}</span>
-      {ago !== null ? <em>{ago < 2 ? t("just now") : t("{0}s ago", { "0": (ago) })}</em> : null}
+      {ago !== null ? <em>{ago < 2 ? t("just now") : t("{seconds}s ago", { seconds: ago })}</em> : null}
     </div>
   );
 }
 
-function formatDuration(seconds: number) {
-  if (!Number.isFinite(seconds) || seconds <= 0) return "";
-  if (seconds < 60) return "under a minute";
+function speedLine(bytesPerSecond: number, seconds: number) {
+  const speed = formatBytes(bytesPerSecond);
+  if (!Number.isFinite(seconds) || seconds <= 0) return t("{speed}/s", { speed });
+  if (seconds < 60) return t("{speed}/s · under a minute left", { speed });
   const minutes = Math.round(seconds / 60);
-  if (minutes < 60) return `about ${minutes} min`;
+  if (minutes < 60) return t("{speed}/s · about {minutes} min left", { speed, minutes });
   const hours = Math.floor(minutes / 60);
-  return `about ${hours} h ${minutes % 60} min`;
+  return t("{speed}/s · about {hours} h {minutes} min left", { speed, hours, minutes: minutes % 60 });
 }
 
 function fileLine(file: UpscaleInstallFile) {
   switch (file.phase) {
-    case "queued": return "Waiting";
-    case "resuming": return "Checking the partial download";
-    case "retrying": return "Connection dropped, retrying";
-    case "verifying": return "Checking the file";
-    case "verified": return "Verified";
-    default: return `${formatBytes(file.bytes)} of ${formatBytes(file.totalBytes)}`;
+    case "queued": return t("Waiting");
+    case "resuming": return t("Checking the partial download");
+    case "retrying": return t("Connection dropped, retrying");
+    case "verifying": return t("Checking the file");
+    case "verified": return t("Verified");
+    default: return t("{done} of {total}", { done: formatBytes(file.bytes), total: formatBytes(file.totalBytes) });
   }
 }
 
@@ -95,12 +95,14 @@ const copyFor = (stage: UpscaleSetupStage, quality: string, pending: boolean, fa
     case "checking": return { title: t("Setting up smart upscale"), description: t("Checking ComfyUI…") };
     case "offline": return { title: t("Waiting for ComfyUI"), description: t("Start ComfyUI to continue.") };
     case "nodes": return { title: t("Add SeedVR2 to ComfyUI"), description: t("Smart upscale runs on the SeedVR2 nodes. Install them through ComfyUI-Manager or a terminal.") };
-    case "models": return { title: t("Download the upscale model"), description: t("{0} upscaling needs its SeedVR2 weights, a one-time download from Hugging Face.{1}", { "0": (upscaleQualityLabel(quality)), "1": (fallback ? ` Until then it uses ${fallback}.` : t("")) }) };
-    case "downloading": return { title: t("Downloading SeedVR2"), description: pending ? "The image upscales when this finishes. The download continues if you close this." : "The download continues if you close this." };
+    case "models": return { title: t("Download the upscale model"), description: fallback
+      ? t("{quality} upscaling needs its SeedVR2 weights, a one-time download from Hugging Face. Until then it uses {fallback}.", { quality: upscaleQualityLabel(quality), fallback })
+      : t("{quality} upscaling needs its SeedVR2 weights, a one-time download from Hugging Face.", { quality: upscaleQualityLabel(quality) }) };
+    case "downloading": return { title: t("Downloading SeedVR2"), description: pending ? t("The image upscales when this finishes. The download continues if you close this.") : t("The download continues if you close this.") };
     case "verifying": return { title: t("Checking the download"), description: t("Making sure the files are complete.") };
     case "ready": return fallback && !pending
-      ? { title: t("Ready with a fallback model"), description: t("{0} works, but not with its own model.", { "0": (upscaleQualityLabel(quality)) }) }
-      : { title: t("Smart upscale is ready"), description: pending ? "Starting the upscale." : "Every finished image has an upscale arrow in its corner." };
+      ? { title: t("Ready with a fallback model"), description: t("{quality} works, but not with its own model.", { quality: upscaleQualityLabel(quality) }) }
+      : { title: t("Smart upscale is ready"), description: pending ? t("Starting the upscale.") : t("Every finished image has an upscale arrow in its corner.") };
     case "error": return { title: t("The download stopped"), description: t("Try again to resume.") };
   }
 };
@@ -131,7 +133,7 @@ export function UpscaleSetupDialog({
   // Downloads land on the computer HEISS UI runs on, so only it (or a device trusted with admin) starts them.
   const admin = useThisComputer();
   const progress = install?.totalBytes ? (install.receivedBytes || 0) / install.totalBytes : 0;
-  const fallback = status?.substituting ? status.fallbackFile || "another installed SeedVR2 weight" : "";
+  const fallback = status?.substituting ? status.fallbackFile || t("another installed SeedVR2 weight") : "";
   const { title, description } = copyFor(stage, quality, Boolean(pending), fallback);
   const close = setup.closeSetup;
   const later = <button className="btn is-ghost" onClick={close}>{stage === "downloading" ? t("Continue in background") : t("Not now")}</button>;
@@ -151,8 +153,8 @@ export function UpscaleSetupDialog({
   } else if (stage === "offline") {
     body = (
       <>
-        <Watcher lastChecked={setup.lastChecked}>{t("Waiting for ComfyUI")}{comfyUrl ? <>{t("at")}{" "}<code>{comfyUrl.replace(/^https?:\/\//, "")}</code></> : null}</Watcher>
-        {reason && !/offline/i.test(reason) ? <p className="upscale-fine">{reason}</p> : null}
+        <Watcher lastChecked={setup.lastChecked}>{comfyUrl ? rich("Waiting for ComfyUI at <code>{address}</code>", { address: comfyUrl.replace(/^https?:\/\//, "") }) : t("Waiting for ComfyUI")}</Watcher>
+        {reason && !/offline/i.test(reason) ? <p className="upscale-fine">{fromServer(reason)}</p> : null}
       </>
     );
     footer = <>{later}{recheck}</>;
@@ -169,7 +171,7 @@ export function UpscaleSetupDialog({
         />
         <Watcher lastChecked={setup.lastChecked}>{t("Waiting for the SeedVR2 nodes…")}</Watcher>
         {status?.detectedNodes?.length ? (
-          <p className="upscale-fine">{t("A different or older SeedVR2 pack is installed (")}{status.detectedNodes.join(", ")}{t("). Smart upscale needs the one above.")}</p>
+          <p className="upscale-fine">{t("A different or older SeedVR2 pack is installed ({nodes}). Smart upscale needs the one above.", { nodes: formatList(status.detectedNodes) })}</p>
         ) : null}
       </>
     );
@@ -177,7 +179,7 @@ export function UpscaleSetupDialog({
       <>
         {later}
         {recheck}
-        {comfyUrl ? <a className="btn is-primary" href={comfyUrl} target="_blank" rel="noreferrer">{t("Open ComfyUI")}{" "}<ExternalLink size={13} /></a> : null}
+        {comfyUrl ? <a className="btn is-primary" href={comfyUrl} target="_blank" rel="noreferrer">{t("Open ComfyUI")} <ExternalLink size={13} /></a> : null}
       </>
     );
   } else if (stage === "models") {
@@ -194,8 +196,9 @@ export function UpscaleSetupDialog({
     ) : (
       <>
         <div className="upscale-efforts" role="radiogroup" aria-label={t("Upscale effort")}>
-          {upscaleEfforts.map((effort) => (
-            <button
+          {upscaleEfforts.map((effort) => {
+            const label = t(effort.label);
+            return <button
               key={effort.value}
               type="button"
               role="radio"
@@ -203,11 +206,11 @@ export function UpscaleSetupDialog({
               className={cn(quality === effort.value && "is-active")}
               onClick={() => onQualityChange(effort.value)}
             >
-              <strong>{t(effort.label)}<em>{effort.scale}</em></strong>
+              <strong>{label}<em>{effort.scale}</em></strong>
               <span>{effort.model}</span>
               <small>{formatBytes(effort.downloadBytes)}</small>
-            </button>
-          ))}
+            </button>;
+          })}
         </div>
         <ul className="upscale-files">
           {missingModels.map((model) => (
@@ -216,24 +219,24 @@ export function UpscaleSetupDialog({
                 <strong>{model.label}{model.detail ? <em>{model.detail}</em> : null}</strong>
                 <code>{model.file}</code>
               </div>
-              <span>{model.partialBytes ? t("{0} left", { "0": (formatBytes(model.bytes - model.partialBytes)) }) : formatBytes(model.bytes)}</span>
+              <span>{model.partialBytes ? t("{size} left", { size: formatBytes(model.bytes - model.partialBytes) }) : formatBytes(model.bytes)}</span>
             </li>
           ))}
         </ul>
         <div className={cn("upscale-dest", tooBig && "is-short")}>
           <FolderOpen size={14} aria-hidden="true" />
           <code title={status.modelDir}>{status.modelDir}</code>
-          {freeBytes !== null ? <span>{formatBytes(freeBytes)}{t("free")}</span> : null}
+          {freeBytes !== null ? <span>{t("{size} free", { size: formatBytes(freeBytes) })}</span> : null}
         </div>
-        {tooBig ? <p className="upscale-fine is-warn">{t("Free up")}{" "}{formatBytes(remaining + 512 * 1024 ** 2 - freeBytes!)}{t("on that drive, or pick a lighter effort.")}</p> : null}
-        {setup.startError ? <p className="upscale-fine is-warn">{setup.startError}</p> : null}
+        {tooBig ? <p className="upscale-fine is-warn">{t("Free up {size} on that drive, or pick a lighter effort.", { size: formatBytes(remaining + 512 * 1024 ** 2 - freeBytes!) })}</p> : null}
+        {setup.startError ? <p className="upscale-fine is-warn">{fromServer(setup.startError)}</p> : null}
       </>
     );
     footer = !admin ? later : status?.canDownload ? (
       <>
         {later}
         <button className="btn is-primary" onClick={setup.startDownload} disabled={tooBig || !missingModels.length}>
-          {resumable ? t("Resume · {0} left", { "0": (formatBytes(remaining)) }) : t("Download {0}", { "0": (formatBytes(remaining)) })}
+          {resumable ? t("Resume · {size} left", { size: formatBytes(remaining) }) : t("Download {size}", { size: formatBytes(remaining) })}
         </button>
       </>
     ) : (
@@ -249,8 +252,8 @@ export function UpscaleSetupDialog({
           <div className="upscale-meter">
             <strong>{Math.floor(progress * 100)}<small>%</small></strong>
             <div>
-              <span>{formatBytes(install?.receivedBytes)}{t("of")}{" "}{formatBytes(install?.totalBytes)}</span>
-              <span>{speed > 0 ? t("{0}/s · {1} left", { "0": (formatBytes(speed)), "1": (formatDuration(eta)) }) : t("Connecting to Hugging Face")}</span>
+              <span>{t("{done} of {total}", { done: formatBytes(install?.receivedBytes), total: formatBytes(install?.totalBytes) })}</span>
+              <span>{speed > 0 ? speedLine(speed, eta) : t("Connecting to Hugging Face")}</span>
             </div>
           </div>
         ) : (
@@ -283,24 +286,24 @@ export function UpscaleSetupDialog({
       <div className="upscale-pending">
         <SafeImg src={mediaUrl(pending.thumbnailUrl || pending.url, pending)} draggable={false} />
         <div>
-          <strong>{t("Upscaling with")}{" "}{upscaleQualityLabel(quality)}</strong>
+          <strong>{t("Upscaling with {quality}", { quality: upscaleQualityLabel(quality) })}</strong>
           <span>{t("It appears on the tile when it’s done.")}</span>
         </div>
       </div>
     ) : fallback ? (
       <div className="upscale-callout is-warn">
-        <strong>{upscaleQualityLabel(quality)}{t("is using")}{" "}{fallback}</strong>
+        <strong>{t("{quality} is using {fallback}", { quality: upscaleQualityLabel(quality), fallback })}</strong>
         <span>{t("Its own weights aren’t downloaded, so it uses one you already have. Results can look different.")}</span>
       </div>
     ) : null;
     footer = pending ? null : fallback && admin ? (
       <>
         <button className="btn is-ghost" onClick={close}>{t("Keep the fallback")}</button>
-        <button className="btn is-primary" onClick={setup.downloadOwnModel}>{t("Download")}{" "}{upscaleQualityLabel(quality)} · {formatBytes(status?.downloadBytes)}</button>
+        <button className="btn is-primary" onClick={setup.downloadOwnModel}>{t("Download {quality} · {size}", { quality: upscaleQualityLabel(quality), size: formatBytes(status?.downloadBytes) })}</button>
       </>
     ) : <button className="btn is-primary" onClick={close}>{t("Done")}</button>;
   } else if (stage === "error") {
-    body = <div className="upscale-callout is-danger"><strong>{install?.error || t("The download failed.")}</strong></div>;
+    body = <div className="upscale-callout is-danger"><strong>{fromServer(install?.error) || t("The download failed.")}</strong></div>;
     footer = admin ? <>{later}<button className="btn is-primary" onClick={setup.startDownload}>{t("Try again")}</button></> : later;
   }
 

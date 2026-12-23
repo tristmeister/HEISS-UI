@@ -1,4 +1,4 @@
-import { t } from '../i18n/core.js';
+import { fromServer, t, tn } from '../i18n/core.js';
 import { useLanguage } from '../i18n/react';
 import React from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
@@ -36,12 +36,11 @@ function sectionsFor(prompts: PromptEntry[], query: string): Section[] {
   const recent = prompts.filter((entry) => !entry.pinned).slice(0, recentLimit).map((entry) => ({ entry, ranges: [] }));
   return [
     { id: 'pinned', label: t("Starred"), rows: pinned },
-    { id: 'recent', label: pinned.length ? 'Recent' : '', rows: recent }
+    { id: 'recent', label: pinned.length ? t('Recent') : '', rows: recent }
   ].filter((section) => section.rows.length);
 }
 
 function Highlighted({ text, ranges }: { text: string; ranges: Array<[number, number]> }) {
-  useLanguage();
   if (!ranges.length) return <>{text}</>;
   const parts: React.ReactNode[] = [];
   let at = 0;
@@ -60,8 +59,8 @@ function meta(entry: PromptEntry) {
 
 /** Pin and forget, told plainly when the server says no. */
 function useRowActions(onError: (message: string) => void) {
-  const pin = (entry: PromptEntry) => pinPrompt(entry.text, !entry.pinned).catch((error) => onError(error instanceof Error ? error.message : 'Couldn’t save that'));
-  const forget = (entry: PromptEntry) => forgetPrompt(entry.text).catch((error) => onError(error instanceof Error ? error.message : 'Couldn’t remove that prompt'));
+  const pin = (entry: PromptEntry) => pinPrompt(entry.text, !entry.pinned).catch((error) => onError(error instanceof Error ? fromServer(error.message) : t('Couldn’t save that')));
+  const forget = (entry: PromptEntry) => forgetPrompt(entry.text).catch((error) => onError(error instanceof Error ? fromServer(error.message) : t('Couldn’t remove that prompt')));
   return { pin, forget };
 }
 
@@ -75,7 +74,6 @@ export function PromptHistoryPopover({ open, onClose, onPick, hiddenSpace = fals
   hiddenSpace?: boolean;
   onError: (message: string) => void;
 }) {
-  useLanguage();
   const reduced = useReducedMotion();
   return (
     <AnimatePresence>
@@ -97,10 +95,10 @@ export function PromptHistoryPopover({ open, onClose, onPick, hiddenSpace = fals
 }
 
 function HistoryPanel({ onClose, onPick, hiddenSpace, onError }: { onClose: (reason: 'escape' | 'outside') => void; onPick: (text: string) => void; hiddenSpace: boolean; onError: (message: string) => void }) {
-  useLanguage();
+  const language = useLanguage();
   const { prompts, ready } = usePromptHistory(true);
   const [query, setQuery] = React.useState('');
-  const sections = React.useMemo(() => sectionsFor(prompts, query), [prompts, query]);
+  const sections = React.useMemo(() => sectionsFor(prompts, query), [prompts, query, language]);
   const flat = React.useMemo(() => sections.flatMap((section) => section.rows), [sections]);
   // Opening lands on the newest prompt, so ↑ then Enter is "the last one again".
   const firstRecent = sections.find((section) => section.id === 'recent')?.rows[0];
@@ -169,7 +167,7 @@ function HistoryPanel({ onClose, onPick, hiddenSpace, onError }: { onClose: (rea
           className="is-framed"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder={prompts.length ? t("Search {0}", { "0": (prompts.length === 1 ? t("1 prompt") : `${prompts.length} prompts`) }) : t("Recent prompts")}
+          placeholder={prompts.length ? tn(prompts.length, 'Search {n} prompt', 'Search {n} prompts') : t("Recent prompts")}
           aria-label={t("Search recent prompts")}
           aria-controls={`${id}-list`}
           aria-activedescendant={cursor >= 0 ? `${id}-row-${cursor}` : undefined}
@@ -204,14 +202,14 @@ function HistoryPanel({ onClose, onPick, hiddenSpace, onError }: { onClose: (rea
         ))}
         {!flat.length && ready ? (
           <p className="prompt-history-empty">
-            {query.trim() ? <>{t("No prompt matches “")}{query.trim()}”.</> : <>{t("Prompts you generate with show up here.")}</>}
+            {query.trim() ? t('No prompt matches “{query}”.', { query: query.trim() }) : t("Prompts you generate with show up here.")}
           </p>
         ) : null}
       </div>
       <footer className="prompt-history-foot">
-        <span><kbd>↑</kbd><kbd>↓</kbd>{t("choose")}</span>
-        <span><kbd>↵</kbd>{t("use")}</span>
-        <span><kbd>{t("esc")}</kbd>{t("close")}</span>
+        <span><kbd>↑</kbd><kbd>↓</kbd> {t("choose")}</span>{/* i18n-ignore: a key and what it does */}
+        <span><kbd>↵</kbd> {t("use")}</span>{/* i18n-ignore: a key and what it does */}
+        <span><kbd>esc</kbd> {t("close")}</span>{/* i18n-ignore: a key and what it does */}
         {hiddenSpace ? <em>{t("From the gallery. Prompts from Hidden aren’t saved.")}</em> : null}
       </footer>
     </div>
@@ -221,11 +219,11 @@ function HistoryPanel({ onClose, onPick, hiddenSpace, onError }: { onClose: (rea
 /* ------------------------------------------------------------ Phone */
 
 export function PromptHistorySheet({ open, onClose, onPick, onError }: { open: boolean; onClose: () => void; onPick: (text: string) => void; onError: (message: string) => void }) {
-  useLanguage();
+  const language = useLanguage();
   const { prompts, ready } = usePromptHistory(open);
   const [query, setQuery] = React.useState('');
   React.useEffect(() => { if (!open) setQuery(''); }, [open]);
-  const sections = React.useMemo(() => sectionsFor(prompts, query), [prompts, query]);
+  const sections = React.useMemo(() => sectionsFor(prompts, query), [prompts, query, language]);
   const count = sections.reduce((sum, section) => sum + section.rows.length, 0);
   const { pin, forget } = useRowActions(onError);
   return (
@@ -233,7 +231,7 @@ export function PromptHistorySheet({ open, onClose, onPick, onError }: { open: b
       {prompts.length > 6 ? (
         <label className="phone-search">
           <Search size={17} aria-hidden="true" />
-          <input className="is-framed" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("Search {0} prompts", { "0": (prompts.length) })} aria-label={t("Search recent prompts")} spellCheck={false} autoComplete="off" />
+          <input className="is-framed" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={tn(prompts.length, 'Search {n} prompt', 'Search {n} prompts')} aria-label={t("Search recent prompts")} spellCheck={false} autoComplete="off" />
         </label>
       ) : null}
       {sections.map((section) => (
@@ -256,7 +254,7 @@ export function PromptHistorySheet({ open, onClose, onPick, onError }: { open: b
           </div>
         </React.Fragment>
       ))}
-      {!count && ready ? <p className="phone-empty">{query.trim() ? t("No prompt matches “{0}”.", { "0": (query.trim()) }) : t("Prompts you generate with show up here.")}</p> : null}
+      {!count && ready ? <p className="phone-empty">{query.trim() ? t('No prompt matches “{query}”.', { query: query.trim() }) : t("Prompts you generate with show up here.")}</p> : null}
     </Sheet>
   );
 }

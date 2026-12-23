@@ -1,4 +1,4 @@
-import { t } from '../i18n/core.js';
+import { formatList, t, tn } from '../i18n/core.js';
 import type { WorkflowValidation } from './types';
 
 /**
@@ -15,18 +15,18 @@ export function workflowState(validation?: WorkflowValidation, comfyRestarting =
     return { state: 'missing-nodes', label: t("Needs newer ComfyUI"), detail: t("This model needs a newer ComfyUI. Update it, then check again.") };
   }
   if (validation && !validation.ok && packs.length) {
-    return { state: 'missing-nodes', label: t("Needs ComfyUI nodes"), detail: t("Needs {0}, which ComfyUI doesn’t include.", { "0": (packs.join(' and ')) }) };
+    return { state: 'missing-nodes', label: t("Needs ComfyUI nodes"), detail: t("Needs {packs}, which ComfyUI doesn’t include.", { packs: formatList(packs) }) };
   }
   if (validation && !validation.ok && files) {
-    return { state: 'needs-setup', label: t("Needs {0} file{1}", { "0": (files), "1": (files === 1 ? t("") : t("s")) }), detail: files === 1 ? 'A file this model needs isn’t installed yet.' : `${files} files this model needs aren’t installed yet.` };
+    return { state: 'needs-setup', label: tn(files, "Needs {n} file", "Needs {n} files"), detail: tn(files, "A file this model needs isn’t installed yet.", "{n} files this model needs aren’t installed yet.") };
   }
   if (validation && !validation.ok && missing) {
-    return { state: 'missing-nodes', label: t("Missing {0} node{1}", { "0": (missing), "1": (missing === 1 ? t("") : t("s")) }), detail: t("Install the missing custom nodes in ComfyUI, then check again.") };
+    return { state: 'missing-nodes', label: tn(missing, "Missing {n} node", "Missing {n} nodes"), detail: t("Install the missing custom nodes in ComfyUI, then check again.") };
   }
   if (validation && !validation.ok) {
     const missingFiles = (validation.issues || []).filter((issue) => /^Missing (diffusion model|checkpoint|text encoder|VAE|upscale model|file):/.test(issue)).length;
     if (missingFiles && missingFiles === validation.issues.length) {
-      return { state: 'needs-setup', label: t("Needs {0} file{1}", { "0": (missingFiles), "1": (missingFiles === 1 ? t("") : t("s")) }), detail: t("These files aren’t in ComfyUI’s models folders yet. Add each one where it says, then check again.") };
+      return { state: 'needs-setup', label: tn(missingFiles, "Needs {n} file", "Needs {n} files"), detail: t("These files aren’t in ComfyUI’s models folders yet. Add each one where it says, then check again.") };
     }
     return { state: 'needs-setup', label: t("Needs setup"), detail: t("Something in the workflow needs fixing before it can run.") };
   }

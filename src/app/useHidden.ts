@@ -1,19 +1,20 @@
-import { t } from '../i18n/core.js';
+import { fromServer, msg, t, tn } from '../i18n/core.js';
+import { useLanguage } from '../i18n/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError, apiJson } from './api';
 import { useAtComputer } from './device';
-import { forgetDeviceSecret, hasDeviceSecret, keepDeviceSecret, passkeyCancelled, passkeySupport, registerPasskey, unlockWithPasskey, type PasskeyOption, type PasskeySupport } from './passkeys';
+import { forgetDeviceSecret, hasDeviceSecret, keepDeviceSecret, passkeyCancelled, passkeySupport, platformLabel, registerPasskey, unlockWithPasskey, type PasskeyOption, type PasskeySupport } from './passkeys';
 import type { GalleryItem, PrivacyStatus } from './types';
 import type { GallerySpace } from './useGalleryStore';
 import type { ShowToast } from './toast';
 
 
-/** How long Hidden stays open without anyone touching the page. 0: until the browser forgets. */
+/** How long Hidden stays open without anyone touching the page. 0: until the browser forgets. Labels are shown with t(). */
 export const autoLockChoices = [
-  { value: 5, label: "5 min" },
-  { value: 15, label: "15 min" },
-  { value: 60, label: "1 hour" },
-  { value: 0, label: "Never" }
+  { value: 5, label: msg("5 min") },
+  { value: 15, label: msg("15 min") },
+  { value: 60, label: msg("1 hour") },
+  { value: 0, label: msg("Never") }
 ] as const;
 
 /** What was asked for before Hidden could do it: done the moment it can. */
@@ -25,6 +26,7 @@ const activityKey = "heiss-ui:hidden-activity";
 const json = (body: unknown) => ({ method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 
 export function useHidden({ autoLockMinutes, showToast }: { autoLockMinutes: number; showToast: ShowToast }) {
+  const language = useLanguage();
   const [status, setStatus] = useState<PrivacyStatus | null>(null);
   const [space, setSpaceState] = useState<GallerySpace>("gallery");
   const [support, setSupport] = useState<PasskeySupport | null>(null);
@@ -65,7 +67,8 @@ export function useHidden({ autoLockMinutes, showToast }: { autoLockMinutes: num
   }, []);
 
   useEffect(() => { refresh(); }, [refresh]);
-  useEffect(() => { passkeySupport().then(setSupport).catch(() => null); }, []);
+  // Its name and reason are in the interface language, so asked again when that changes.
+  useEffect(() => { passkeySupport().then(setSupport).catch(() => null); }, [language]);
 
   const setSpace = useCallback((next: GallerySpace) => setSpaceState(next), []);
 
@@ -100,7 +103,7 @@ export function useHidden({ autoLockMinutes, showToast }: { autoLockMinutes: num
       opened(await apiJson<PrivacyStatus>("/api/privacy/unlock", json({ password, sessionSeconds })));
       return true;
     } catch (error) {
-      failed(error instanceof Error ? error.message : "That password is incorrect.");
+      failed(error instanceof Error ? fromServer(error.message) : t("That password is incorrect."));
       return false;
     }
   }, [failed, opened, sessionSeconds]);
@@ -134,7 +137,7 @@ export function useHidden({ autoLockMinutes, showToast }: { autoLockMinutes: num
         setUnlockStage("idle");
         return false;
       }
-      failed(error instanceof Error ? error.message : "Couldn’t unlock Hidden. Try again, or use the password.");
+      failed(error instanceof Error ? fromServer(error.message) : t("Couldn’t unlock Hidden. Try again, or use the password."));
       return false;
     }
   }, [failed, fetchOptions, opened, sessionSeconds]);
@@ -144,7 +147,7 @@ export function useHidden({ autoLockMinutes, showToast }: { autoLockMinutes: num
       const next = await apiJson<PrivacyStatus>("/api/privacy/lock", { method: "POST" });
       setStatus((current) => ({ ...(current || next), ...next, unlocked: false }));
     } catch (error) {
-      if (!quiet) showToast(error instanceof Error ? error.message : "Couldn’t lock Hidden", "error");
+      if (!quiet) showToast(error instanceof Error ? fromServer(error.message) : t("Couldn’t lock Hidden"), "error");
     }
   }, [showToast]);
 
@@ -185,13 +188,14 @@ export function useHidden({ autoLockMinutes, showToast }: { autoLockMinutes: num
   /** Adds this device's Touch ID or Windows Hello as a way into Hidden. */
   const addBiometric = useCallback(async (name?: string) => {
     const made = await registerPasskey();
-    const next = await apiJson<PrivacyStatus & { secret?: string }>("/api/privacy/passkeys", json({ ...made, name: name || support?.label || "Passkey" }));
+    // Kept by the server under its English name.
+    const next = await apiJson<PrivacyStatus & { secret?: string }>("/api/privacy/passkeys", json({ ...made, name: name || platformLabel() }));
     // A device passkey's secret lives only in this browser, sealed under a key it cannot export.
     if (made.mode === "device" && next.secret) await keepDeviceSecret(made.id, next.secret);
     const { secret, ...rest } = next;
     setStatus(rest);
     return rest;
-  }, [support?.label]);
+  }, []);
 
   const removeBiometric = useCallback(async (id: string) => {
     const next = await apiJson<PrivacyStatus>(`/api/privacy/passkeys/${encodeURIComponent(id)}`, { method: "DELETE" });
@@ -204,7 +208,7 @@ export function useHidden({ autoLockMinutes, showToast }: { autoLockMinutes: num
   }, []);
 
   const erase = useCallback(async () => {
-    const next = await apiJson<PrivacyStatus>("/api/privacy/erase", json({ confirm: "erase" }));
+    const next = await apiJson<PrivacyStatus>("/api/privacy/erase", json({ confirm: "erase" /* i18n-ignore */ }));
     setStatus(next);
     setSpaceState("gallery");
   }, []);
@@ -216,8 +220,8 @@ export function useHidden({ autoLockMinutes, showToast }: { autoLockMinutes: num
     setBusy(true);
     try {
       const result = await apiJson<{ moved: number; ids: string[]; hiddenIds?: string[]; failed: Array<{ id: string; error: string }>; leftBehind: number }>("/api/hidden/hide", json({ ids }));
-      if (result.failed?.length && !result.moved) showToast(result.failed[0].error || "Couldn’t hide the image", "error");
-      else if (result.leftBehind) showToast(t("Hidden, but {0} couldn’t be removed.", { "0": (result.leftBehind === 1 ? t("ComfyUI’s copy") : `${result.leftBehind} ComfyUI copies`) }), "warning");
+      if (result.failed?.length && !result.moved) showToast(fromServer(result.failed[0].error) || t("Couldn’t hide the image"), "error");
+      else if (result.leftBehind) showToast(tn(result.leftBehind, "Hidden, but ComfyUI’s copy couldn’t be removed.", "Hidden, but {n} ComfyUI copies couldn’t be removed."), "warning");
       return result;
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
@@ -225,7 +229,7 @@ export function useHidden({ autoLockMinutes, showToast }: { autoLockMinutes: num
         requestUnlock({ kind: "hide", items });
         return null;
       }
-      showToast(error instanceof Error ? error.message : "Couldn’t hide the image", "error");
+      showToast(error instanceof Error ? fromServer(error.message) : t("Couldn’t hide the image"), "error");
       return null;
     } finally {
       setBusy(false);
@@ -237,7 +241,7 @@ export function useHidden({ autoLockMinutes, showToast }: { autoLockMinutes: num
     try {
       return await apiJson<{ restored: number }>("/api/hidden/unhide", json({ ids: items.map((item) => item.id) }));
     } catch (error) {
-      showToast(error instanceof Error ? error.message : "Couldn’t move it to the gallery", "error");
+      showToast(error instanceof Error ? fromServer(error.message) : t("Couldn’t move it to the gallery"), "error");
       return null;
     } finally {
       setBusy(false);

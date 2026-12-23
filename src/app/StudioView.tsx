@@ -1,5 +1,5 @@
-import { t } from '../i18n/core.js';
-import { useLanguage } from '../i18n/react';
+import { fromServer, t } from '../i18n/core.js';
+import { rich, useLanguage } from '../i18n/react';
 import React from 'react';
 import { useNeighborPrefetch } from './useNeighborPrefetch';
 import { GridAutoplayButton } from './GridAutoplayButton';
@@ -78,6 +78,7 @@ type ZenStripProps = {
 };
 
 const ZenStrip = memoLatest(function ZenStrip({ items, activeId, stripRef, onPointerDown, onPointerMove, onPointerUp, onSelect, titleFromPrompt }: ZenStripProps) {
+  useLanguage();
   return (
     <div
       ref={stripRef}
@@ -102,10 +103,10 @@ function comfyStatusLabel(status: any) {
   if (status?.checking) return t('Checking ComfyUI…');
   if (status?.busy) return `${t('ComfyUI is busy')}${status.device ? ` · ${status.device}` : ''} · ${t('slow to answer, runs carry on')}`;
   if (status?.connected) {
-    const detail = [status.device, status.latencyMs ? t('{0}ms', { 0: status.latencyMs }) : '', status.version ? `v${status.version}` : ''].filter(Boolean).join(' · ');
+    const detail = [status.device, status.latencyMs ? `${status.latencyMs}ms` : '', status.version ? `v${status.version}` : ''].filter(Boolean).join(' · ');
     return `${t('ComfyUI connected')}${detail ? ` · ${detail}` : ''}`;
   }
-  return `${t('ComfyUI offline')}${status?.url ? ` · ${status.url}` : ''}${status?.error ? ` · ${status.error}` : ''}`;
+  return `${t('ComfyUI offline')}${status?.url ? ` · ${status.url}` : ''}${status?.error ? ` · ${fromServer(status.error)}` : ''}`;
 }
 
 function ComfyConnectionDot({ status, retrying, onClick }: { status: any; retrying: boolean; onClick: () => void }) {
@@ -500,7 +501,7 @@ export function StudioView({ view }: { view: Record<string, any> }) {
               onFocused={() => setFocusRun("")}
               columns={galleryColumnCount}
               spanWide={Boolean(prefs.spanWideImages) && !phone}
-              copyPromptAndToast={(item) => copyToClipboard(item.prompt || item.filename || "", "Prompt copied")}
+              copyPromptAndToast={(item) => copyToClipboard(item.prompt || item.filename || "", t("Prompt copied"))}
               deleteItem={deleteItem}
               formatElapsed={formatElapsed}
               items={renderedGallery}
@@ -521,7 +522,7 @@ export function StudioView({ view }: { view: Record<string, any> }) {
               <div className="stage-mark"><LockMark className="stage-layer" stage="open" /></div>
               <div className="stage-copy">
                 <h2>{t("Nothing hidden yet")}</h2>
-                <p>{t("Generate here, or hide images from the gallery with")}{" "}<EyeOff size={13} className="inline-icon" />.</p>
+                <p>{rich("Generate here, or hide images from the gallery with {icon}.", { icon: <EyeOff size={13} className="inline-icon" /> })}</p>
               </div>
             </div></section>
           ) : (
@@ -613,7 +614,7 @@ export function StudioView({ view }: { view: Record<string, any> }) {
               </div>
             ) : (
               <div className="zen-empty">
-                <img src="/heiss-mark-white.svg" alt={t("HEISS UI")} />
+                <img src="/heiss-mark-white.svg" alt="HEISS UI" />
               </div>
             )}
             {hiddenLockScreen}
@@ -632,7 +633,7 @@ export function StudioView({ view }: { view: Record<string, any> }) {
           {zenItem && !zenItem.run ? (
             <div className={cn("zen-zoom-dock", zenControls && "with-side")}>
               <Tip content={t("Zoom out (-)")}><button className="icon-button" aria-label={t("Zoom out")} onClick={() => zoomViewer(viewerZoom - 0.25)} disabled={viewerZoom <= 0.5}><ZoomOut size={15} /></button></Tip>
-              <Tip content={t("Reset zoom (0)")}><button className="text-button viewer-zoom" aria-label={t("Reset zoom, now {0}%", { "0": (Math.round(viewerZoom * 100)) })} onClick={resetViewer}>{viewerZoom !== 1 ? <RotateCcw size={13} /> : null} {Math.round(viewerZoom * 100)}%</button></Tip>
+              <Tip content={t("Reset zoom (0)")}><button className="text-button viewer-zoom" aria-label={t("Reset zoom, now {percent}%", { percent: Math.round(viewerZoom * 100) })} onClick={resetViewer}>{viewerZoom !== 1 ? <RotateCcw size={13} /> : null} {Math.round(viewerZoom * 100)}%</button></Tip>
               <Tip content={t("Zoom in (+)")}><button className="icon-button" aria-label={t("Zoom in")} onClick={() => zoomViewer(viewerZoom + 0.25)} disabled={viewerZoom >= 6}><ZoomIn size={15} /></button></Tip>
             </div>
           ) : null}
@@ -725,7 +726,7 @@ export function StudioView({ view }: { view: Record<string, any> }) {
               referenceAssets={referenceAssets}
               onReferenceSelect={selectReferenceAsset}
               onReferenceRemove={removeReferenceAsset}
-              onReferenceDeleteRequest={(asset) => confirmAction({ title: t("Delete {0}?", { "0": (asset.name) }), description: t("It’s removed from uploads."), action: t("Delete"), destructive: true })}
+              onReferenceDeleteRequest={(asset) => confirmAction({ title: t("Delete {name}?", { name: asset.name }), description: t("It’s removed from uploads."), action: t("Delete"), destructive: true })}
               onReferenceError={(message) => showToast(message, "error")}
               pinnedSeed={view.seed}
               onRandomSeed={() => view.setSeed("")}
@@ -852,7 +853,7 @@ export function StudioView({ view }: { view: Record<string, any> }) {
               referenceAssets={referenceAssets}
               onReferenceSelect={selectReferenceAsset}
               onReferenceRemove={removeReferenceAsset}
-              onReferenceDeleteRequest={(asset) => confirmAction({ title: t("Delete {0}?", { "0": (asset.name) }), description: t("It’s removed from uploads."), action: t("Delete"), destructive: true })}
+              onReferenceDeleteRequest={(asset) => confirmAction({ title: t("Delete {name}?", { name: asset.name }), description: t("It’s removed from uploads."), action: t("Delete"), destructive: true })}
               onReferenceError={(message) => showToast(message, "error")}
               pinnedSeed={view.seed}
               onRandomSeed={() => view.setSeed("")}
@@ -993,12 +994,12 @@ export function StudioView({ view }: { view: Record<string, any> }) {
                                 </div>
                               ) : null}
                               {section.loras?.length ? (
-                                <ul className="detail-loras" aria-label={t("LoRAs")}>
+                                <ul className="detail-loras" aria-label="LoRAs">
                                   {section.loras.map((lora, index) => (
                                     <li key={`${lora.name}-${index}`} className="detail-lora">
                                       <span className="detail-lora-name" title={lora.name}>{lora.name}</span>
                                       <i aria-hidden="true" />
-                                      <span className="detail-lora-strength" aria-label={t("strength {0}", { "0": (lora.strength) })}>{lora.strength}</span>
+                                      <span className="detail-lora-strength" aria-label={t("strength {strength}", { strength: lora.strength })}>{lora.strength}</span>
                                     </li>
                                   ))}
                                 </ul>
@@ -1027,7 +1028,7 @@ export function StudioView({ view }: { view: Record<string, any> }) {
                 ) : (
                 <div data-open-trigger className={cn("viewer-dock", showDetails && "with-side")}>
                   <Tip content={t("Zoom out (-)")}><button className="icon-button is-zoom-control" aria-label={t("Zoom out")} onClick={() => zoomViewer(viewerZoom - 0.25)} disabled={viewerZoom <= 0.5}><ZoomOut size={15} /></button></Tip>
-                  <Tip content={t("Reset zoom (0)")}><button className="text-button viewer-zoom is-zoom-control" aria-label={t("Reset zoom, now {0}%", { "0": (Math.round(viewerZoom * 100)) })} onClick={resetViewer}>{viewerZoom > 1 ? <RotateCcw size={13} /> : null} {Math.round(viewerZoom * 100)}%</button></Tip>
+                  <Tip content={t("Reset zoom (0)")}><button className="text-button viewer-zoom is-zoom-control" aria-label={t("Reset zoom, now {percent}%", { percent: Math.round(viewerZoom * 100) })} onClick={resetViewer}>{viewerZoom > 1 ? <RotateCcw size={13} /> : null} {Math.round(viewerZoom * 100)}%</button></Tip>
                   <Tip content={t("Zoom in (+)")}><button className="icon-button is-zoom-control" aria-label={t("Zoom in")} onClick={() => zoomViewer(viewerZoom + 0.25)} disabled={viewerZoom >= 6}><ZoomIn size={15} /></button></Tip>
                   <span className="viewer-divider is-zoom-control" />
                   <Tip content={active.url ? active.type === "image" ? t("Copy image") : t("Copy output link") : t("Copy generation details")}><button className="icon-button" aria-label={active.url ? active.type === "image" ? t("Copy image") : t("Copy output link") : t("Copy generation details")} onClick={() => viewerCopy.copyWith(() => copyItemToClipboard(active), "item")}><CopyIcon copied={viewerCopy.copied === "item"} size={15} /></button></Tip>

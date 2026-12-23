@@ -1,4 +1,4 @@
-import { startLanguage, t } from './i18n/core.js';
+import { formatList, formatNumber, fromServer, locale, msg, startLanguage, t, tn } from './i18n/core.js';
 import { useLanguage } from './i18n/react';
 import "./app/domGuard";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -70,6 +70,7 @@ function snapDimension(value: number, meta: Record<string, number> = {}): number
   return Math.min(max, Math.max(min, snapped || step));
 }
 
+/** Labels are English, declared or not: show them with fromServer(). */
 function imageInputsForProfile(profile: Profile | null | undefined): MediaInput[] {
   if (!profile) return [];
   const declared = (profile.mediaInputs || []).filter((input) => input.kind === "image");
@@ -78,10 +79,10 @@ function imageInputsForProfile(profile: Profile | null | undefined): MediaInput[
   if (profile.kind !== "image") return [];
   // Edit models read a reference; everything else can only start from a picture and redraw it.
   if (profile.capabilities.imageToImage) {
-    return [{ id: "reference", kind: "image", required: true, min: 1, max: 1, label: t("Reference image"), role: "reference" }];
+    return [{ id: "reference", kind: "image", required: true, min: 1, max: 1, label: msg("Reference image"), role: "reference" }];
   }
   if (profile.capabilities.startImage) {
-    return [{ id: "reference", kind: "image", required: false, min: 0, max: 1, label: t("Start image"), role: "start" }];
+    return [{ id: "reference", kind: "image", required: false, min: 0, max: 1, label: msg("Start image"), role: "start" }];
   }
   return [];
 }
@@ -91,14 +92,17 @@ const updateInstalledKey = "heiss-ui:update-installed";
 // A restart this page asked for, so the page it reloads into can say how it went.
 const restartedKey = "heiss-ui:restarted";
 const restartToastId = "heiss-restart";
-const formatUpdateBytes = (bytes = 0) => `${(bytes / 1024 ** 2).toFixed(bytes > 100 * 1024 ** 2 ? 0 : 1)} MB`;
+const formatUpdateBytes = (bytes = 0) => {
+  const digits = bytes > 100 * 1024 ** 2 ? 0 : 1;
+  return `${formatNumber(bytes / 1024 ** 2, { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: false })} MB`;
+};
 
 // Another dialog on top owns the keyboard. The viewer is a dialog too, but it is
 // the surface these shortcuts drive, so it does not count (data-focus-trap).
 const OPEN_DIALOG = '[role="dialog"]:not([data-focus-trap]), [role="alertdialog"]';
 
 function App() {
-  useLanguage();
+  const language = useLanguage();
   useKeyboardInset();
   useArrowKeyGroups();
   const now = Date.now();
@@ -301,7 +305,12 @@ function App() {
       const status = await apiJson<UpdateStatus>("/api/update/status").catch(() => null);
       if (status) setUpdateStatus(status);
       const result = status?.result;
-      if (result && !result.ok) showToast(result.rolledBack ? `HEISS UI ${result.to} didn’t start. Back on ${result.from}${result.error ? ` (${result.error})` : ""}.` : result.error || "The update didn’t install", "error");
+      if (result && !result.ok) {
+        const versions = { version: String(result.to || ""), previous: String(result.from || "") };
+        showToast(!result.rolledBack ? (result.error ? fromServer(result.error) : t("The update didn’t install"))
+          : result.error ? t("HEISS UI {version} didn’t start. Back on {previous} ({error}).", { ...versions, error: fromServer(result.error) })
+          : t("HEISS UI {version} didn’t start. Back on {previous}.", versions), "error");
+      }
       else if (status?.release) setJustUpdated(result?.to || status.current || "");
       else showToast(t("HEISS UI updated"), "success");
     }).catch(() => null);
@@ -324,9 +333,9 @@ function App() {
     apiJson<{ listening: boolean; addresses: string[]; port: number }>("/api/network").then((network) => {
       if (network.listening === wanted) {
         const address = network.addresses[0];
-        showToast(wanted ? "Open on other devices" : "Closed to other devices", "success", wanted && address ? { description: t("On this network: {0}//{1}:{2}", { "0": (window.location.protocol), "1": (address), "2": (window.location.port || network.port) }) } : undefined);
+        showToast(wanted ? t("Open on other devices##status") : t("Closed to other devices"), "success", wanted && address ? { description: t("On this network: {address}", { address: `${window.location.protocol}//${address}:${window.location.port || network.port}` }) } : undefined);
       } else {
-        showToast(wanted ? "Still closed to other devices" : "Still open to other devices", "error", { description: t("HEISS UI restarted, but the setting didn’t take. Settings › Connection says why."), duration: Infinity });
+        showToast(wanted ? t("Still closed to other devices") : t("Still open to other devices"), "error", { description: t("HEISS UI restarted, but the setting didn’t take. Settings › Connection says why."), duration: Infinity });
       }
     }).catch(() => showToast(t("HEISS UI restarted"), "success"));
   }, []);
@@ -380,7 +389,7 @@ function App() {
       // Switched back on: look now rather than in six hours.
       if (next.autoCheck) apiJson<UpdateStatus>("/api/update/status?auto=1").then((status) => { if (status.ok && status.release) setUpdateStatus(status); }).catch(() => null);
     } catch (error) {
-      showToast(error instanceof Error ? error.message : "Couldn’t save that", "error");
+      showToast(error instanceof Error ? fromServer(error.message) : t("Couldn’t save that"), "error");
     }
   }
 
@@ -394,8 +403,8 @@ function App() {
     const offSync = subscribeLoraSync((sync: LoraSyncStatus) => {
       if (sync.failing && sync.pending > 0 && !loraSyncFailing.current) {
         showToast(sync.locked
-          ? "LoRA changes are saved on this device. Sign in again to sync them."
-          : "Can’t reach HEISS UI. LoRA changes are saved on this device and sync when it’s back.", "error");
+          ? t("LoRA changes are saved on this device. Sign in again to sync them.")
+          : t("Can’t reach HEISS UI. LoRA changes are saved on this device and sync when it’s back."), "error");
       } else if (!sync.failing && loraSyncFailing.current && !sync.pending) {
         showToast(t("LoRA changes synced"), "success");
       }
@@ -469,8 +478,8 @@ function App() {
       watchedRestart.current = 0;
       setComfyRestartResult(lastRestart);
       if (lastRestart.outcome === "failed") showToast(t("ComfyUI didn’t come back after the restart. Check its window for errors."), "error");
-      else if (lastRestart.failedPacks?.length) showToast(t("ComfyUI is back, but {0} didn’t load. See its window for details.", { "0": (listNames(lastRestart.failedPacks)) }), "error");
-      else if (lastRestart.newPacks?.length) showToast(t("ComfyUI is back with {0}.", { "0": (listNames(lastRestart.newPacks)) }), "success");
+      else if (lastRestart.failedPacks?.length) showToast(t("ComfyUI is back, but {packs} didn’t load. See its window for details.", { packs: listNames(lastRestart.failedPacks) }), "error");
+      else if (lastRestart.newPacks?.length) showToast(t("ComfyUI is back with {packs}.", { packs: listNames(lastRestart.newPacks) }), "success");
     }
     setComfyRestarting(comfyRestarting);
   }, [comfyRestarting, comfyStatus.restartStartedAt, comfyStatus.restartTypicalMs, lastRestart?.startedAt]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -659,7 +668,7 @@ function App() {
       // Hidden references keep only their id in the browser: no name, no thumbnail.
       // The preview is looked up again once Hidden is unlocked.
       referenceAssets: referenceAssets.map(({ slot, asset }) => asset.privacyDomain === "vault" || asset.source === "vault"
-        ? { slot, asset: { id: asset.id, source: "vault" as const, privacyDomain: "vault" as const, galleryItemId: asset.galleryItemId, name: "Hidden image", mime: "", width: 0, height: 0, size: 0, createdAt: "", thumbnailUrl: "" } }
+        ? { slot, asset: { id: asset.id, source: "vault" as const, privacyDomain: "vault" as const, galleryItemId: asset.galleryItemId, name: "Hidden image" /* i18n-ignore */, mime: "", width: 0, height: 0, size: 0, createdAt: "", thumbnailUrl: "" } }
         : { slot, asset }),
       inpaintStrength,
       inpaintFeather,
@@ -832,10 +841,10 @@ function App() {
           const defaultProfile = data.profiles.find((item) => item.id === data.defaults.imageModel) || data.profiles[0];
           if (defaultProfile) applyProfile(defaultProfile);
         }
-        if (notify) setStatus("Ready");
+        if (notify) setStatus("Ready"); // i18n-ignore: StudioView leaves it out by this word
       })
       .catch((error) => {
-        setStatus(error.message);
+        setStatus(fromServer(error.message));
         if (notify) showToast(t("Couldn’t refresh models"), "error", { action: { label: t("Try again"), onClick: () => refreshModels(true) } });
       });
     modelsRefreshRef.current = request;
@@ -859,12 +868,13 @@ function App() {
   function tellPreviousExit(exit: PreviousExit) {
     const key = `heiss-ui:exit-told:${exit.at}`;
     try { if (localStorage.getItem(key)) return; localStorage.setItem(key, "1"); } catch { /* told this session at most */ }
-    const when = new Date(exit.lastSeen || exit.at).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" });
+    const when = new Date(exit.lastSeen || exit.at).toLocaleString(locale(), { weekday: "short", hour: "2-digit", minute: "2-digit" });
     const details = [`HEISS UI stopped: ${exit.reason}`, `Last seen running: ${new Date(exit.lastSeen || exit.at).toISOString()}`, exit.code !== null ? `Exit code: ${exit.code}` : "", exit.signal ? `Signal: ${exit.signal}` : "", exit.detail ? `\nLast output:\n${exit.detail}` : ""].filter(Boolean).join("\n");
+    const reason = fromServer(exit.reason);
     showToast(t("HEISS UI stopped unexpectedly last time"), "warning", {
-      description: t("{0} Last seen running {1}.", { "0": (exit.reason.replace(/\.?$/, ".")), "1": (when) }),
+      description: t("{reason} Last seen running {when}.", { reason: /[.!?。！？]$/.test(reason) ? reason : `${reason}.`, when }),
       duration: 20_000,
-      action: { label: t("Copy details"), onClick: () => { void copyToClipboard(details, "Details copied"); } }
+      action: { label: t("Copy details"), onClick: () => { void copyToClipboard(details, t("Details copied")); } }
     });
   }
 
@@ -874,13 +884,13 @@ function App() {
     fetch("/api/health", { cache: "no-store" })
       .then(async (response) => {
         const data = await response.json().catch(() => null) as Health | null;
-        if (!data) throw new Error(response.statusText || "Connection failed");
+        if (!data) throw new Error(response.statusText || msg("Connection failed"));
         setHealth(data);
         if (typeof data.thisComputer === "boolean") setThisComputer(data.thisComputer);
         if (typeof data.atComputer === "boolean") setAtComputer(data.atComputer);
         if (data.previousExit) tellPreviousExit(data.previousExit);
       })
-      .catch((error) => setHealth({ ok: false, error: error instanceof Error && !/fetch|load failed/i.test(error.message) ? error.message : "Can’t reach HEISS UI. Make sure it’s running." }));
+      .catch((error) => setHealth({ ok: false, error: error instanceof Error && !/fetch|load failed/i.test(error.message) ? error.message : msg("Can’t reach HEISS UI. Make sure it’s running.") }));
   }
 
   /** The status poll mostly returns the same answer; a new object would re-render the whole app every five seconds. */
@@ -898,13 +908,13 @@ function App() {
       .then((data) => {
         // Not at the saved address, but on ComfyUI Desktop's port (or the other way round): now saved.
         if (data.found) {
-          showToast(t("Found ComfyUI at {0}", { "0": (data.found.replace(/^https?:\/\//, "")) }), "success");
+          showToast(t("Found ComfyUI at {address}", { address: data.found.replace(/^https?:\/\//, "") }), "success");
           refreshHealth();
         }
         const { found: _found, ...status } = data;
         setComfyStatusIfChanged({ ...status, checking: false, checked: true });
       })
-      .catch((error) => setComfyStatusIfChanged({ connected: false, checking: false, checked: true, error: error instanceof Error ? error.message : "Connection failed" }))
+      .catch((error) => setComfyStatusIfChanged({ connected: false, checking: false, checked: true, error: error instanceof Error ? error.message : msg("Connection failed") }))
       .finally(() => { comfyStatusRequestRef.current = null; });
     comfyStatusRequestRef.current = request;
     return request;
@@ -937,7 +947,7 @@ function App() {
       loadGallery().catch(() => null);
       return next.report || null;
     } catch (error) {
-      showToast(error instanceof Error ? error.message : "Couldn’t save the output folder", "error");
+      showToast(error instanceof Error ? fromServer(error.message) : t("Couldn’t save the output folder"), "error");
       return null;
     }
   }
@@ -957,10 +967,10 @@ function App() {
     const result = await hidden.hide(movable);
     if (!result || result.failed?.length) { loadGallery().catch(() => null); return; }
     const hiddenIds = result.hiddenIds || [];
-    toast.success("Moved to Hidden", {
+    toast.success(t("Moved to Hidden"), {
       group: "hide",
       count: movable.length,
-      plural: (count) => `Moved ${count} images to Hidden`,
+      plural: (count) => tn(count, "Moved {n} image to Hidden", "Moved {n} images to Hidden"),
       glyph: "lock",
       action: hiddenIds.length ? {
         label: t("Undo"),
@@ -985,7 +995,7 @@ function App() {
     removeGalleryItems(movable.map((item) => item.id));
     const result = await hidden.unhide(movable);
     if (!result) loadGallery();
-    else toast.success("Moved to gallery", { group: "unhide", count: movable.length, plural: (count) => `Moved ${count} images to gallery` });
+    else toast.success(t("Moved to gallery"), { group: "unhide", count: movable.length, plural: (count) => tn(count, "Moved {n} image to gallery", "Moved {n} images to gallery") });
   }
 
   // Whatever was asked for before Hidden was set up or unlocked happens now.
@@ -1003,11 +1013,11 @@ function App() {
       // The check the person asks for always goes to GitHub; polling uses the server's cache.
       const data = await apiJson<UpdateStatus>("/api/update/status?fresh=1");
       setUpdateStatus(data);
-      if (notify) showToast(data.available ? "Update available" : data.ok ? "Up to date" : data.error || "Couldn’t check for updates", data.ok ? "success" : "error");
+      if (notify) showToast(data.available ? t("Update available") : data.ok ? t("Up to date") : data.error ? fromServer(data.error) : t("Couldn’t check for updates"), data.ok ? "success" : "error");
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Couldn’t check for updates";
+      const message = error instanceof Error ? error.message : msg("Couldn’t check for updates");
       setUpdateStatus({ ok: false, error: message });
-      if (notify) showToast(message, "error");
+      if (notify) showToast(fromServer(message), "error");
     } finally {
       setUpdateBusy(false);
     }
@@ -1016,22 +1026,24 @@ function App() {
   async function installUpdate({ confirm = true }: { confirm?: boolean } = {}) {
     const release = Boolean(updateStatus?.release);
     if (confirm && !await confirmAction(release
-      ? { title: t("Update to HEISS UI {0}?", { "0": (updateStatus?.latest) }), description: t("Downloads{0} and installs it when HEISS UI restarts.", { "0": (updateStatus?.size ? ` ${formatUpdateBytes(updateStatus.size)}` : t(" the update")) }), action: t("Download") }
+      ? { title: t("Update to HEISS UI {version}?", { version: updateStatus?.latest }), description: updateStatus?.size
+          ? t("Downloads {size} and installs it when HEISS UI restarts.", { size: formatUpdateBytes(updateStatus.size) })
+          : t("Downloads the update and installs it when HEISS UI restarts."), action: t("Download") }
       : { title: t("Update HEISS UI?"), description: t("Pulls the latest code, installs packages and rebuilds."), action: t("Update") })) return;
     try {
       setUpdateBusy(true);
       const data = await apiJson<UpdateStatus>("/api/update/install", { method: "POST" });
       setUpdateStatus(data);
       if (release) {
-        if (data.message) showToast(data.message, "default");
+        if (data.message) showToast(fromServer(data.message), "default");
         return;
       }
       if (data.updated) {
         try { localStorage.setItem(updateInstalledKey, JSON.stringify({ at: Date.now() })); } catch { /* the success toast just won't show */ }
       }
-      showToast(data.updated ? "Update installed. Restart HEISS UI to use it." : data.message || "Up to date", data.updated ? "success" : "default");
+      showToast(data.updated ? t("Update installed. Restart HEISS UI to use it.") : data.message ? fromServer(data.message) : t("Up to date"), data.updated ? "success" : "default");
     } catch (error) {
-      showToast(error instanceof Error ? error.message : "Couldn’t update", "error", { action: { label: t("Try again"), onClick: () => installUpdate({ confirm: false }) } });
+      showToast(error instanceof Error ? fromServer(error.message) : t("Couldn’t update"), "error", { action: { label: t("Try again"), onClick: () => installUpdate({ confirm: false }) } });
     } finally {
       setUpdateBusy(false);
     }
@@ -1046,7 +1058,7 @@ function App() {
     try {
       await apiJson("/api/update/restart", { method: "POST" });
     } catch (error) {
-      showToast(error instanceof Error ? error.message : "Couldn’t restart HEISS UI", "error", { id: restartToastId, duration: Infinity, action: { label: t("Try again"), onClick: () => restartHeiss({ update, lan }) } });
+      showToast(error instanceof Error ? fromServer(error.message) : t("Couldn’t restart HEISS UI"), "error", { id: restartToastId, duration: Infinity, action: { label: t("Try again"), onClick: () => restartHeiss({ update, lan }) } });
       return false;
     }
     // A downloaded update goes in with any restart, so say so when the page comes back.
@@ -1055,7 +1067,7 @@ function App() {
       if (withUpdate) localStorage.setItem(updateInstalledKey, JSON.stringify({ at }));
       else localStorage.setItem(restartedKey, JSON.stringify({ at, ...(typeof lan === "boolean" ? { lan } : {}) }));
     } catch { /* the toast just won't show */ }
-    showToast(withUpdate ? "Installing the update…" : "Restarting HEISS UI…", "default", { id: restartToastId, duration: Infinity, description: t("This page reloads when it’s back."), glyph: <RefreshCw size={16} className="spin" /> });
+    showToast(withUpdate ? t("Installing the update…") : t("Restarting HEISS UI…"), "default", { id: restartToastId, duration: Infinity, description: t("This page reloads when it’s back."), glyph: <RefreshCw size={16} className="spin" /> });
     setRestarting(true);
     // Wait for a server that started after the restart, then load its new page.
     const deadline = at + 3 * 60 * 1000;
@@ -1102,7 +1114,7 @@ function App() {
       setWidth(fitted.width);
       setHeight(fitted.height);
       if (fitted.width !== width || fitted.height !== height) {
-        showToast(t("Custom size fitted to {0}: {1} × {2}", { "0": (profile.displayName || profile.label || "this model"), "1": (fitted.width), "2": (fitted.height) }), "default", { description: t("{0} × {1} is past what it takes.", { "0": (width), "1": (height) }) });
+        showToast(t("Custom size fitted to {model}: {width} × {height}", { model: profile.displayName || profile.label || t("this model"), width: String(fitted.width), height: String(fitted.height) }), "default", { description: t("{width} × {height} is past what it takes.", { width: String(width), height: String(height) }) });
       }
     } else if (keptShape) {
       setWidth(keptShape.w);
@@ -1212,7 +1224,7 @@ function App() {
     }
     if (customSize) {
       const defaults = currentProfile?.defaults || {};
-      const defaultPreset = { label: t("Default"), value: "default", w: Number(defaults.width || 1024), h: Number(defaults.height || 1024) };
+      const defaultPreset = { label: "" /* never shown */, value: "default", w: Number(defaults.width || 1024), h: Number(defaults.height || 1024) };
       const preset = closestPreset([defaultPreset, ...aspectOptions], { width, height });
       if (preset) { setWidth(preset.w); setHeight(preset.h); }
       setCustomSize(false);
@@ -1296,7 +1308,7 @@ function App() {
     if (index < 0) return;
     const removed = savedSizesRef.current[index];
     updateSavedSizes((current) => current.filter((item) => item.id !== id));
-    showToast(t("Removed “{0}”", { "0": (removed.name) }), "removed", {
+    showToast(t("Removed “{name}”", { name: removed.name }), "removed", {
       action: { label: t("Undo"), onClick: () => updateSavedSizes((current) => {
         if (current.some((item) => item.id === removed.id)) return current;
         const restored = [...current];
@@ -1311,7 +1323,7 @@ function App() {
     const fitted = sameRatio(snapped, saved) ? snapped : fitRatio(saved.width / saved.height, saved.width * saved.height, customLimits.width, customLimits.height, 16);
     setCustomDimensions(fitted);
     if (fitted.width !== saved.width || fitted.height !== saved.height) {
-      showToast(t("“{0}” fitted to this model: {1} × {2}", { "0": (saved.name), "1": (fitted.width), "2": (fitted.height) }), "default", { description: t("It’s saved as {0} × {1}, past what {2} takes.", { "0": (saved.width), "1": (saved.height), "2": (currentProfile?.displayName || currentProfile?.label || "this model") }) });
+      showToast(t("“{name}” fitted to this model: {width} × {height}", { name: saved.name, width: String(fitted.width), height: String(fitted.height) }), "default", { description: t("It’s saved as {width} × {height}, past what {model} takes.", { width: String(saved.width), height: String(saved.height), model: currentProfile?.displayName || currentProfile?.label || t("this model") }) });
     }
   }
   function setCustomDimensions(next: { width: number; height: number }) {
@@ -1356,9 +1368,9 @@ function App() {
     const lastUsed = workflowPreferences.lastUsed || {};
     return Object.fromEntries((models?.profiles || []).map((profile) => [
       profile.id,
-      favorites.has(profile.id) ? "Favorite" : lastUsed[profile.id] ? "Recent" : profile.family === "custom" ? "Workflow" : ""
+      favorites.has(profile.id) ? t("Favorite") : lastUsed[profile.id] ? t("Recent") : profile.family === "custom" ? t("Workflow") : ""
     ]).filter(([, badge]) => badge));
-  }, [models, workflowPreferences]);
+  }, [models, workflowPreferences, language]);
   const aspectOptions = currentProfile?.aspectPresets?.length ? currentProfile.aspectPresets : fallbackAspectPresets[mode];
   const referenceInputs = imageInputsForProfile(currentProfile);
   const referenceInput = referenceInputs[0] || null;
@@ -1369,7 +1381,7 @@ function App() {
     id: startImageId,
     source: startImageId.startsWith("vault:") ? "vault" : "upload",
     ...(startImageId.startsWith("vault:") ? { privacyDomain: "vault" as const } : {}),
-    name: startImageName || "Reference image",
+    name: startImageName || t("Reference image"),
     mime: "",
     width: 0,
     height: 0,
@@ -1501,7 +1513,7 @@ function App() {
   // Every Restart ComfyUI button asks first when it would stop running work.
   useEffect(() => {
     registerRestartConfirm(() => runningCount
-      ? confirmAction({ title: t("Restart ComfyUI?"), description: t("{0} running generation{1} will stop.", { "0": (runningCount), "1": (runningCount === 1 ? t("") : t("s")) }), action: t("Restart"), destructive: true })
+      ? confirmAction({ title: t("Restart ComfyUI?"), description: tn(runningCount, "{n} running generation will stop.", "{n} running generations will stop."), action: t("Restart"), destructive: true })
       : Promise.resolve(true));
     return () => registerRestartConfirm(null);
   }, [runningCount, confirmAction]);
@@ -1524,8 +1536,8 @@ function App() {
   const modelSetupMissing = Boolean(currentProfile && (currentProfile.ready === false
     || (!currentProfile.encoderSlots && ((currentProfile.capabilities.textEncoder && !textEncoder) || (currentProfile.capabilities.vae && !vae)))));
   const generateDisabled = !currentProfile || modelSetupMissing || missingRequiredReference;
-  const generateDisabledReason = missingRequiredReference ? t('{0} is required', { 0: t(missingReferenceInput?.label || "Reference image") })
-    : modelMissingParts.length ? t('Needs {0}', { 0: modelMissingParts.map((item) => item.label).join(", ") })
+  const generateDisabledReason = missingRequiredReference ? t("{input} is required", { input: missingReferenceInput?.label ? fromServer(missingReferenceInput.label) : t("Reference image") })
+    : modelMissingParts.length ? t("Needs {parts}", { parts: formatList(modelMissingParts.map((item) => fromServer(item.label))) })
     : modelSetupMissing ? t("This model needs files first")
     : !currentProfile ? (models ? t("Choose a model") : t("Loading models…")) : undefined;
   const loraActiveCount = currentProfile?.capabilities.lora ? loras.filter((item) => item.enabled && item.name).length : 0;
@@ -1562,7 +1574,7 @@ function App() {
     if (next && profileId !== model) {
       // A switch loads the workflow's own defaults, which the composer shows; only
       // a reference image it had to drop is news.
-      if (referenceAssets.length > 0 && !imageInputsForProfile(next).length) showToast(t("Reference image removed. {0} doesn’t use one.", { "0": (next.displayName || next.label || "This model") }), "warning");
+      if (referenceAssets.length > 0 && !imageInputsForProfile(next).length) showToast(t("Reference image removed. {model} doesn’t use one.", { model: next.displayName || next.label || t("This model") }), "warning");
     }
     chooseModel(profileId);
     const lastUsed = { [profileId]: new Date().toISOString() };
@@ -1658,7 +1670,7 @@ function App() {
       selectReferenceAsset(referenceInput!.id, data.asset);
       setActive(null);
     } catch (error) {
-      showToast(error instanceof Error ? error.message : "Couldn’t use this image", "error");
+      showToast(error instanceof Error ? fromServer(error.message) : t("Couldn’t use this image"), "error");
     }
   }
 
@@ -1683,7 +1695,7 @@ function App() {
       refreshWorkflows();
       showToast(t("Workflow imported"), "success");
     } catch (error) {
-      showToast(error instanceof Error ? error.message : "Couldn’t import the workflow", "error");
+      showToast(error instanceof Error ? fromServer(error.message) : t("Couldn’t import the workflow"), "error");
     }
   }
 
@@ -1734,7 +1746,10 @@ function App() {
     pickModel(profile.id);
     const first = !prompt.trim();
     if (first) setPrompt(starterPromptsFor(profile.family, profile.kind)[0]);
-    showToast(t("{0} is ready.{1}", { "0": (starterPick.title || profile.displayName || "The model"), "1": (first ? ` Press ${generateShortcut(prefs.enterToGenerate)} to try the example prompt.` : t("")) }), "success");
+    const name = starterPick.title || profile.displayName || t("The model");
+    showToast(first
+      ? t("{name} is ready. Press {key} to try the example prompt.", { name, key: generateShortcut(prefs.enterToGenerate) })
+      : t("{name} is ready.", { name }), "success");
     window.setTimeout(() => zenPromptRef.current?.focus(), 0);
   }, [models, starterPick]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -1778,7 +1793,7 @@ function App() {
     updateStack: (id: string) => { updateLoraStack(loraFamily, id, loras); bumpLoraLibrary(); showToast(t("Stack updated"), 'success'); },
     renameStack: (id: string, name: string) => { renameLoraStack(loraFamily, id, name); bumpLoraLibrary(); },
     deleteStack: async (stack: LoraSnapshot) => {
-      if (!await confirmAction({ title: t("Delete {0}?", { "0": (stack.name) }), description: t("The LoRAs stay installed and in use."), action: t("Delete"), destructive: true })) return false;
+      if (!await confirmAction({ title: t("Delete {name}?", { name: stack.name }), description: t("The LoRAs stay installed and in use."), action: t("Delete"), destructive: true })) return false;
       deleteLoraStack(loraFamily, stack.id);
       bumpLoraLibrary();
       return true;
@@ -1787,7 +1802,7 @@ function App() {
     recordRecents: (names: string[]) => { recordLoraRecents(names); bumpLoraLibrary(); }
   };
   // The first reference, shown at the top of the sidebar's Basics with how much it may change.
-  const sidebarReference = referenceInput && referenceAsset ? { asset: referenceAsset, label: referenceInput.role === "start" ? "Start image" : referenceInput.label || "Reference image", remove: () => removeReferenceAsset(referenceInput.id) } : null;
+  const sidebarReference = referenceInput && referenceAsset ? { asset: referenceAsset, label: referenceInput.role === "start" ? t("Start image") : referenceInput.label ? fromServer(referenceInput.label) : t("Reference image"), remove: () => removeReferenceAsset(referenceInput.id) } : null;
   const sidebarView = { sidebarReference, inpaintActive: Boolean(activeInpaintMask), inpaintStrength, setInpaintStrength, inpaintFeather, setInpaintFeather, canUseStartImage, cfg, cfgMeta, changeMode, clipType, confirmAction, count, countMeta, currentProfile, currentWorkflow, customSize, aspectLocked, denoise, denoiseMeta, fps, fpsMeta, frameMeta, frames, height, heightMeta, loras, loraActiveCount, mode, models, profileOptions, readStartImage, sampler, scheduler, seed, setCfg, setCount, setDenoise, setFps, setFrames, setHeight, setLoras: setLorasWithMemory, setSampler, setScheduler, setSeed, setStartImage, setStartImageId, setStartImageName, setSteps, setTextEncoder, setTextEncoders, setVae, setWeightDtype, setWidth, setWorkflowGalleryOpen, startImageName, steps, stepsMeta, textEncoder, textEncoders, refreshModels, refreshWorkflows, showToast, modelFolders, vae, weightDtype, width, widthMeta, workflowPreferences, loraLibrary, rememberedLoraStrength: loraStrengthForCurrentWorkflow, sidebarTab, setSidebarTab, recommended, prefs, setPrefs };
   const sidebarControls = <StableSidebarControls view={sidebarView} />;
   // The same settings as the sidebar, laid out for the phone's Advanced sheet.
