@@ -14,7 +14,7 @@ export const autoLockChoices = [
   { value: 5, label: msg("5 min") },
   { value: 15, label: msg("15 min") },
   { value: 60, label: msg("1 hour") },
-  { value: 0, label: msg("Never") }
+  { value: 0, label: msg("Never##auto-lock") }
 ] as const;
 
 /** What was asked for before Hidden could do it: done the moment it can. */

@@ -434,7 +434,7 @@ export function familyProfiles(info, helpers) {
       displayName: (runner && sanaLabel(name)) || prettyModelName(name),
       description: preset ? `NVIDIA ${preset.label}, downloaded by ComfyUI on first use`
         : diffusersRunner ? `${family.label}${variant.id === "sprint" ? " Sprint" : ""} through ComfyUI-SANA`
-        : folderFamily ? `${family.label} ${variant.label} through the ${runner?.pack ? nodePack(runner.pack).name : ""} nodes`
+        : folderFamily ? `${family.label} ${variant.label} through the ${runner?.pack ? nodePack(runner.pack).name : "custom"} nodes`
         : `${family.variants.length > 1 && !variant.label.includes(family.label) ? `${family.label} ${variant.label}` : family.variants.length > 1 ? variant.label : family.label}${source === "checkpoint" ? " checkpoint" : ""}`,
       model: name,
       workflow: `family:${info2.family}`,

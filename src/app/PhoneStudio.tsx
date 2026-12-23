@@ -619,7 +619,7 @@ function CreateSheet({ view, open, onClose, canUseNegativePrompt, comfyOffline }
                 {(['edit', 'reference'] as const).map((value) => (
                   // A painted mask settles it as Edit: Reference stays, unavailable, and the line says why.
                   <button key={value} type="button" role="radio" aria-checked={referenceRole.value === value} aria-disabled={(referenceRole.locked && value === 'reference') || undefined} className={cn(referenceRole.value === value && 'is-active')} onClick={() => { if (referenceRole.locked && value === 'reference') { haptic('warning'); return; } haptic('tap'); referenceRole.onChange(value); }}>
-                    {value === 'edit' ? t("Edit") : t("Reference")}<HapticTarget />
+                    {value === 'edit' ? t("Edit##reference role") : t("Reference")}<HapticTarget />
                   </button>
                 ))}
               </div>

@@ -387,7 +387,7 @@ export function useGenerationActions(view: any) {
   }
 
   async function clearFailedItems() {
-    if (!await confirmAction({"title": t("Clear failed generations?"), "description": t("Removes failed and interrupted items from the gallery."), "action": t("Clear"), "destructive": true})) return;
+    if (!await confirmAction({"title": t("Clear failed generations?"), "description": t("Removes failed and interrupted items from the gallery."), "action": t("Clear##failed images"), "destructive": true})) return;
     const data = await apiJson<GalleryPayload>("/api/gallery/errors/clear", { method: "POST" }).catch(() => null);
     if (!data) { showToast(t("Couldn’t clear failed generations"), "error"); return; }
     setGallery(payloadItems(data).filter((item: GalleryItem) => item.status !== "canceled"));

@@ -12,7 +12,15 @@ version opens with a `> ` summary line, which the update pill shows.
 ## [Unreleased]
 
 ### Added
-- Russian interface translation, with an English / Русский selector in Settings › General. Language changes update the interface without resetting prompts or generation settings, persist in this browser, and synchronize across its open tabs.
+- HEISS UI speaks German, Spanish, Brazilian Portuguese, Russian, Simplified
+  Chinese and Japanese. It follows your browser's language; **Settings ›
+  General › Language** picks another, and each device keeps its own. On a phone
+  it's under More. Prompts, model names and workflows stay as they are. Thanks
+  to @CaptainFlint21 for the Russian version that started this.
+
+### Fixed
+- The crash screen no longer blames page translation when the page is simply in
+  another language.
 
 ## [0.18.2] - 2026-11-18
 

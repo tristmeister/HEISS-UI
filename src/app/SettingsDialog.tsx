@@ -1,4 +1,4 @@
-import { formatNumber, fromServer, locale, msg, t, tn } from '../i18n/core.js';
+import { formatList, formatNumber, fromServer, locale, msg, t, tn } from '../i18n/core.js';
 import { rich, useLanguage } from '../i18n/react';
 import React from 'react';
 import { ComfyManagerNote, ComfyRestart, restartResultLine, useComfyRestart, useComfyRestartEta, useComfyRestarting } from './ComfyRestart';
@@ -879,7 +879,7 @@ export function SettingsDialog({ view, open, section, onSectionChange, onClose, 
             <Group title={t("Safety")}>
               <SwitchRow label={t("Confirm before removing things")} description={t("Asks before deleting or stopping something. Permanent deletes always ask.")} checked={prefs.confirmActions} onChange={(next) => setPrefs({ confirmActions: next })} />
             </Group>
-            <Group title={t("Reset")} tone="danger">
+            <Group title={t("Reset##heading")} tone="danger">
               {thisComputer ? (
                 <>
                   <Row label={t("Delete all finished images")} description={t("Moves their files to the trash for 30 days, then deletes them. Hidden isn’t affected.")}>
@@ -1028,7 +1028,7 @@ export function SettingsDialog({ view, open, section, onSectionChange, onClose, 
             </Group>
             <Group title={t("Clean up")}>
               <Row label={t("Clear failed items")} description={t("Removes failed and interrupted cards.")}>
-                <button className="btn" onClick={clearFailedItems}>{t("Clear")}</button>
+                <button className="btn" onClick={clearFailedItems}>{t("Clear##failed images")}</button>
               </Row>
               {thisComputer ? <TrashRow confirmAction={confirmAction} showToast={showToast} Row={Row} /> : null}
             </Group>
@@ -1084,12 +1084,14 @@ export function SettingsDialog({ view, open, section, onSectionChange, onClose, 
                 {typedModels.map((file) => {
                   const key = `${file.source}:${file.name}`;
                   const folder = file.source === 'checkpoint' ? t('Checkpoint') : t('Diffusion model');
-                  const type = !file.label ? ''
-                    : file.via === 'choice' ? t('{type} (set by you)', { type: file.label })
-                    : file.via === 'file' ? t('{type} (read from its weights)', { type: file.label })
-                    : file.via === 'name' ? t('{type} (guessed from its name)', { type: file.label })
-                    : file.label;
-                  const status = [folder, type, fromServer(file.reason) || (file.supported ? '' : t('Not recognized. Pick a type to use it.'))]
+                  const typeName = fromServer(file.label);
+                  const type = !typeName ? ''
+                    : file.via === 'choice' ? t('{type} (set by you)', { type: typeName })
+                    : file.via === 'file' ? t('{type} (read from its weights)', { type: typeName })
+                    : file.via === 'name' ? t('{type} (guessed from its name)', { type: typeName })
+                    : typeName;
+                  const needs = file.missing?.length ? t('Needs {parts}', { parts: formatList(file.missing.map((part) => fromServer(part))) }) : fromServer(file.reason);
+                  const status = [folder, type, needs || (file.supported ? '' : t('Not recognized. Pick a type to use it.'))]
                     .filter(Boolean).join(' · ');
                   return (
                     <Row key={key} label={<span className="set-model-name" title={file.name}>{file.name.split(/[\\/]/).pop()}</span>} description={status} disabled={typeBusy === key}>

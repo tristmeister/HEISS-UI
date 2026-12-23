@@ -107,14 +107,18 @@ const serverFields = new Set(['error', 'message', 'title', 'summary', 'hint', 'd
 const isSentence = (text) => /\p{L}{2}/u.test(text) && (/^[\p{Lu}\d{“][^]*\s/u.test(text) && !/^[A-Z_\d]+$/.test(text)) && !/^(https?:|[\w.-]+\/[\w.-]+$)|\.(safetensors|gguf|py|js|json|pt|bin)$|[{}<>;]{2}|\n/.test(text);
 
 /** Sentences anywhere else in the server count too, except where they go to the terminal, a file or a model. */
-const notShown = /^(banner|launch|listen|crash-log|crash-log-install|exit-record|data-snapshot|release-swap|env|civitai|prompt-upsamplers|hidden-traces|sharp-loader|kdf|png-text|metadata-strip)\.js$/;
-const isLooseSentence = (text) => /^\p{Lu}[\p{Ll}’']+(?: [\p{Ll}{]|…$)/u.test(text) && !/^(You are|Content|Mozilla)/.test(text);
+const notShown = /^(banner|launch|listen|crash-log|crash-log-install|exit-record|data-snapshot|release-swap|env|civitai|prompt-upsamplers|hidden-traces|workflow-risk|sharp-loader|kdf|png-text|metadata-strip)\.js$/;
+const isLooseSentence = (text) => /^\{0\} (second|minute|hour)s?$|^a few seconds$|^npm [\p{Ll}’']+ /u.test(text) || /^\p{Lu}[\p{Ll}’']+(?: [\p{Ll}{]|…$)/u.test(text) && !/^(You are|Content|Mozilla|Reference images follow)/.test(text);
+
+/** All capitals and numbers, and still words: "Newer ComfyUI", "Checking ComfyUI’s PyTorch", "Reference 2". */
+const labelWithName = /^(Newer |\p{Lu}\p{Ll}+ing |Reference \{0\}$)/u;
 
 export function serverMessages() {
   const found = new Map();
   const add = (node, file, loose = false) => {
     for (const message of strings(node)) {
-      if (!(isSentence(message) || (loose && isLooseSentence(message))) || !/(^|\s)\p{Ll}{2,}/u.test(message.replace(/\{\d+\}/g, ''))) continue; // "Krea 2 Raw" is a name
+      if (!(isSentence(message) || (loose && isLooseSentence(message)))) continue;
+      if (!/(^|\s)\p{Ll}{2,}/u.test(message.replace(/\{\d+\}/g, '')) && !labelWithName.test(message)) continue; // "Krea 2 Raw" is a name
       const entry = found.get(message) || { files: new Set(), server: true };
       entry.files.add(path.relative(root, file));
       found.set(message, entry);

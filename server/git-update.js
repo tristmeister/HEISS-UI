@@ -42,8 +42,8 @@ export function describeGitError(error, step = "") {
   if (/EACCES|EPERM|permission denied/i.test(output)) return "Can't write to this folder. Check its permissions, then try again.";
   if (/ENOSPC|no space left/i.test(output)) return "The disk is full. Free some space, then try again.";
   const detail = lastLine(error?.stderr) || lastLine(error?.stdout) || lastLine(error?.message);
-  const what = { fetch: "Checking for updates", pull: "Downloading the update", install: "Installing the update's packages", build: "Building the update" }[step] || "The update";
-  return `${what} failed${detail ? `: ${detail}` : "."}`;
+  const what = { fetch: "Checking for updates failed", pull: "Downloading the update failed", install: "Installing the update's packages failed", build: "Building the update failed" }[step] || "The update failed";
+  return `${what}${detail ? `: ${detail}` : "."}`;
 }
 
 /** Files git tracks that differ from the last commit (untracked files never block an update). */

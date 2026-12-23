@@ -115,8 +115,7 @@ export function runUpscaleState(embed, upscale) {
 
 /** The toast for a run whose pictures were kept without their upscale. */
 export function keptMessage({ canceled = false, count = 1 } = {}) {
-  const what = count > 1 ? "The pictures are" : "The picture is";
-  return canceled
-    ? `Upscale stopped. ${what} kept at the generated size.`
-    : `The upscale failed. ${what} kept at the generated size.`;
+  // Written out, so each is one sentence to translate.
+  if (canceled) return count > 1 ? "Upscale stopped. The pictures are kept at the generated size." : "Upscale stopped. The picture is kept at the generated size.";
+  return count > 1 ? "The upscale failed. The pictures are kept at the generated size." : "The upscale failed. The picture is kept at the generated size.";
 }

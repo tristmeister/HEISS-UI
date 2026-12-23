@@ -186,6 +186,9 @@ const TODAY_PART = { morning: msg("This morning"), afternoon: msg("This afternoo
 const YESTERDAY_PART = { morning: msg("Yesterday morning"), afternoon: msg("Yesterday afternoon"), evening: msg("Yesterday evening"), night: msg("Last night") };
 const WEEKDAY_PART = { morning: msg("{weekday} morning"), afternoon: msg("{weekday} afternoon"), evening: msg("{weekday} evening"), night: msg("{weekday} night") };
 
+/** Many languages write weekdays small, but not at the start of a heading. */
+const asHeading = (text) => text.charAt(0).toLocaleUpperCase(locale()) + text.slice(1);
+
 /**
  * A moment's name, the way you'd say it: "This evening", "Last night",
  * "Monday night", "Sun, Sep 28". A moment spanning most of a day
@@ -204,11 +207,11 @@ export function momentTitle(start, end, now = Date.now()) {
   const date = new Date(day);
   if (days < 7) {
     const weekday = date.toLocaleDateString(locale(), { weekday: "long" });
-    return { title: allDay ? weekday : t(WEEKDAY_PART[part], { weekday }), part: "" };
+    return { title: allDay ? asHeading(weekday) : asHeading(t(WEEKDAY_PART[part], { weekday })), part: "" };
   }
   const sameYear = date.getFullYear() === new Date(now).getFullYear();
   const title = date.toLocaleDateString(locale(), sameYear ? { weekday: "short", month: "short", day: "numeric" } : { month: "short", day: "numeric", year: "numeric" });
-  return { title, part: allDay ? "" : t(PART_LABEL[part]) };
+  return { title: asHeading(title), part: allDay ? "" : t(PART_LABEL[part]) };
 }
 
 /* ------------------------------------------------------------- Grouping */

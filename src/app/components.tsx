@@ -102,7 +102,7 @@ export function StudioSelect({ value, onChange, options, label }: { value: strin
   const normalized = options.map((option) => typeof option === "string" ? { label: option, value: option } : option);
   return (
     <FluidSelect value={value} onValueChange={onChange}>
-      <FluidSelectTrigger className="fluid-select-trigger" placeholder={t("Select")} aria-label={label} />
+      <FluidSelectTrigger className="fluid-select-trigger" placeholder={t("Select")} text={normalized.find((item) => item.value === value)?.label} aria-label={label} />
       <FluidSelectContent className="fluid-select-content">
         {normalized.map((item, index) => (
           <FluidSelectItem key={item.value} index={index} value={item.value}>

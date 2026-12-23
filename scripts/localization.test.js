@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { test } from 'node:test';
 import { formatList, fromServer, getLanguage, languages, supportedLanguage, t, tn } from '../src/i18n/core.js';
-import { allMessages, catalogLanguages, checkCatalog, readCatalog, sourceProblems, translationProblems } from './i18n.mjs';
+import { allMessages, catalogLanguages, checkCatalog, readCatalog, serverMessages, sourceProblems, translationProblems } from './i18n.mjs';
 
 const messages = allMessages();
 /** Shows a made-up German catalog for one test. */
@@ -70,7 +70,14 @@ test('plural forms, values that look like messages, and text from the server', (
   'Can’t reach ComfyUI at {0}.': 'ComfyUI ist unter {0} nicht erreichbar.',
   'Can’t reach ComfyUI.': 'ComfyUI ist nicht erreichbar.',
   '{0} It wasn’t installed.': '{0} Es wurde nicht installiert.',
-  'That file is empty.': 'Die Datei ist leer.'
+  'That file is empty.': 'Die Datei ist leer.',
+  'Downloading {what}': 'Lade {what} herunter',
+  'Downloading the update failed': 'Das Update ließ sich nicht herunterladen',
+  '{0} encoder': '{0}-Encoder',
+  'Text encoder': 'Text-Encoder',
+  'This checkpoint has no {0} built in.': 'Im Checkpoint fehlt: {0}.',
+  'Try again in {0}.': 'Nächster Versuch in {0}.',
+  '{0} seconds': '{0} Sekunden'
 }, async (i18n, assert) => {
   assert.equal(i18n.tn(1, '{n} image', '{n} images'), '1 Bild');
   assert.equal(i18n.tn(1200, '{n} image', '{n} images'), '1.200 Bilder');
@@ -80,6 +87,9 @@ test('plural forms, values that look like messages, and text from the server', (
   assert.equal(i18n.fromServer('That file is empty. It wasn’t installed.'), 'Die Datei ist leer. Es wurde nicht installiert.');
   assert.equal(i18n.fromServer('Can’t reach ComfyUI. That file is empty.'), 'ComfyUI ist nicht erreichbar. Die Datei ist leer.');
   assert.equal(i18n.fromServer('CUDA out of memory (tried 2 GiB)'), 'CUDA out of memory (tried 2 GiB)');
+  assert.equal(i18n.fromServer('Downloading the update failed: fatal: bad object'), 'Das Update ließ sich nicht herunterladen: fatal: bad object');
+  assert.equal(i18n.fromServer('This checkpoint has no text encoder built in.'), 'Im Checkpoint fehlt: Text-Encoder.');
+  assert.equal(i18n.fromServer('Try again in 30 seconds.'), 'Nächster Versuch in 30 Sekunden.');
   assert.equal(i18n.fromServer(undefined), undefined);
 }));
 
@@ -143,3 +153,9 @@ test('the last of two quick choices wins', () => run(`browser('en');`, `
   assert.equal(i18n.getLanguagePreference(), 'ru');
   assert.equal(values.get('heiss-ui-language'), 'ru');
 `));
+
+test('labels made of names are collected too, and names alone are not', () => {
+  const messages = serverMessages();
+  for (const label of ['Newer ComfyUI', 'Checking ComfyUI’s PyTorch', 'Reference {0}']) assert.ok(messages.has(label), label);
+  for (const name of ['Krea 2 Raw', 'SDXL VAE', 'Stability Matrix']) assert.ok(!messages.has(name), name);
+});

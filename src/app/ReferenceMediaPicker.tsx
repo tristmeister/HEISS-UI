@@ -583,7 +583,7 @@ export function RoleSwitch({ role, many, className }: { role: ReferenceRoleContr
     <div className={cn("ref-menu-role", role.value === "reference" && "is-ref", role.locked && "is-locked", className)} role="radiogroup" aria-label={t("What this image is")}>
       <i aria-hidden="true" />
       <Tip content={many ? t("Change the first picture, at its size and framing. The others are what it can draw from") : t("Change this picture: the result keeps its size and framing")}>
-        <button type="button" role="radio" aria-checked={role.value === "edit"} className={cn(role.value === "edit" && "is-active")} onClick={() => role.onChange("edit")}>{t("Edit")}</button>
+        <button type="button" role="radio" aria-checked={role.value === "edit"} className={cn(role.value === "edit" && "is-active")} onClick={() => role.onChange("edit")}>{t("Edit##reference role")}</button>
       </Tip>
       <Tip content={role.locked ? t("The painted part is changed in this picture. Clear the paint to use it as a reference") : many ? t("Let them all guide a new picture, at the size you picked") : t("Let it guide a new picture, at the size you picked")}>
         <button type="button" role="radio" aria-checked={role.value === "reference"} aria-disabled={role.locked || undefined} className={cn(role.value === "reference" && "is-active")} onClick={() => { if (!role.locked) role.onChange("reference"); }}>{t("Reference")}</button>

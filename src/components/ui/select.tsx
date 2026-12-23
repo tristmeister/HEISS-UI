@@ -152,19 +152,21 @@ interface SelectTriggerProps
     VariantProps<typeof triggerVariants> {
   icon?: IconComponent;
   placeholder?: string;
+  /** What the picked option is called, when the caller knows: right before the menu was ever opened, and after a language change. */
+  text?: string;
   error?: string;
 }
 
 const SelectTrigger = forwardRef<HTMLButtonElement, SelectTriggerProps>(
   (
-    { className, variant, icon: Icon, placeholder, error, ...props },
+    { className, variant, icon: Icon, placeholder, text, error, ...props },
     ref
   ) => {
     useLanguage();
     const { value, open, setOpen, disabled, triggerRef, labelMap } =
       useSelectContext();
     const shape = useShape();
-    const label = value ? labelMap.current.get(value) ?? value : undefined;
+    const label = text ?? (value ? labelMap.current.get(value) ?? value : undefined);
 
     return (
       <div className="flex flex-col gap-1">

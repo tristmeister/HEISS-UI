@@ -179,10 +179,11 @@ function patterns() {
   if (serverPatterns) return serverPatterns;
   serverPatterns = [];
   for (const message of Object.keys(catalog)) {
-    if (!/\{\w+\}/.test(message) || /<\w+>|##/.test(message)) continue;
+    // The server's placeholders are numbers, the interface's are names: "Downloading {name}" is not a server sentence.
+    if (!/\{\d+\}/.test(message) || /\{[a-z]|<\w+>|##/i.test(message)) continue;
     const literal = message.replace(/\{\w+\}/g, '');
     // "{0} · {1}" would match nearly anything.
-    if ((literal.match(/\p{L}/gu) || []).length < 6) continue;
+    if ((literal.match(/\p{L}/gu) || []).length < 5) continue;
     serverPatterns.push({ message, weight: literal.length, names: [...message.matchAll(/\{(\w+)\}/g)].map((match) => match[1]), start: message.slice(0, message.indexOf('{')), regex: null });
   }
   // The template with the most words of its own is the closest one.
@@ -190,8 +191,21 @@ function patterns() {
   return serverPatterns;
 }
 
+/** "text encoder" inside a sentence: known as it is, or as a label ("Text encoder"). German keeps the capital. */
+function knownWords(text) {
+  if (Object.hasOwn(catalog, text)) return t(text);
+  const label = text.charAt(0).toUpperCase() + text.slice(1);
+  if (!Object.hasOwn(catalog, label)) return text;
+  const shown = t(label);
+  return language === 'de' ? shown : shown.charAt(0).toLocaleLowerCase(language) + shown.slice(1);
+}
+
 function translateServer(text, depth) {
   if (Object.hasOwn(catalog, text)) return t(text);
+  // "The update failed: <what git said>", or a known line with a full stop added.
+  const colon = text.indexOf(': ');
+  if (colon > 0 && Object.hasOwn(catalog, text.slice(0, colon))) return `${t(text.slice(0, colon))}: ${text.slice(colon + 2)}`;
+  if (text.endsWith('.') && Object.hasOwn(catalog, text.slice(0, -1))) return `${t(text.slice(0, -1))}${/^(zh|ja)/.test(language) ? '。' : '.'}`;
   for (const pattern of patterns()) {
     if (!text.startsWith(pattern.start)) continue;
     pattern.regex ??= new RegExp(`^${pattern.message.split(/\{\w+\}/).map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('([^]+?)')}$`);
@@ -200,8 +214,9 @@ function translateServer(text, depth) {
     const values = {};
     pattern.names.forEach((name, index) => {
       const part = match[index + 1];
-      // A whole sentence inside another is the server's too; a name or a path is someone's data.
-      values[name] = depth < 2 && /\s.*[.!?]$/.test(part) ? translateServer(part, depth + 1) : part;
+      // A whole sentence, a wait ("30 seconds") or plain words ("text encoder") are the server's too; a name or a path is someone's data.
+      values[name] = depth < 2 && /\s.*[.!?]$|^\d+ (second|minute|hour)s?$/.test(part) ? translateServer(part, depth + 1)
+        : /^[a-z]+( [a-z]+)+$|^(image|video)$/.test(part) ? knownWords(part) : part;
     });
     return t(pattern.message, values);
   }
@@ -210,7 +225,7 @@ function translateServer(text, depth) {
   if (split) {
     const first = translateServer(split[1], depth + 1);
     const rest = translateServer(split[2], depth + 1);
-    if (first !== split[1] || rest !== split[2]) return `${first} ${rest}`;
+    if (first !== split[1] || rest !== split[2]) return `${first}${/[。！？]$/.test(first) ? '' : ' '}${rest}`;
   }
   return text;
 }
