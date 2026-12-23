@@ -1,4 +1,4 @@
-import { t } from '../i18n/core.js';
+import { getLanguage, t } from '../i18n/core.js';
 import { useLanguage } from '../i18n/react';
 import React from 'react';
 import { Bug, RotateCw } from 'lucide-react';
@@ -26,7 +26,7 @@ function findCulprits(error: Error): Culprit[] {
   if (!DOM_TAMPERING.test(`${error.name} ${error.message}`)) return [];
   const root = document.documentElement;
   const found: Culprit[] = [];
-  const translated = /\btranslated-(ltr|rtl)\b/.test(root.className) || root.lang !== 'en' || document.querySelector('font[style*="vertical-align"], .goog-te-banner-frame, #google_translate_element, [class*="skiptranslate"]') !== null;
+  const translated = /\btranslated-(ltr|rtl)\b/.test(root.className) || root.lang !== getLanguage() || document.querySelector('font[style*="vertical-align"], .goog-te-banner-frame, #google_translate_element, [class*="skiptranslate"]') !== null;
   if (translated) found.push({ id: 'translate', title: t("Page translation"), hint: 'Chrome or Edge is translating this page and rewrote its text. Turn translation off for this address: the translate icon in the address bar, then “Never translate this site”.' });
   const injected = [...document.querySelectorAll('body > *, #root *')].filter((el) => /^(grammarly|lastpass|bitwarden|deepl|loom|honey|kaspersky|dark-?reader|immersive|nord)/i.test(el.tagName) || /grammarly|lastpass|bitwarden|1password|dashlane|deepl|darkreader|kaspersky|immersive-translate/i.test(`${el.id} ${el.className && typeof el.className === 'string' ? el.className : ''}`)).length > 0
     || [...root.attributes, ...document.body.attributes].some((a) => /^(data-(gr-|new-gr-|darkreader|lastpass|bitwarden|dashlane|immersive|kaspersky)|cz-shortcut|data-gptw|data-lt-installed)/i.test(a.name));

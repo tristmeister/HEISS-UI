@@ -1,5 +1,5 @@
-import { languages, setLanguage, t } from '../i18n/core.js';
-import { useLanguage } from '../i18n/react';
+import { browserLanguage, languages, setLanguage, t } from '../i18n/core.js';
+import { useLanguage, useLanguagePreference } from '../i18n/react';
 import React from 'react';
 import { ComfyManagerNote, ComfyRestart, restartResultLine, useComfyRestart, useComfyRestartEta, useComfyRestarting } from './ComfyRestart';
 import { NodeInstall } from './NodeInstall';
@@ -38,7 +38,7 @@ const Github = createLucideIcon("github", [
 ]);
 
 export const SETTINGS_SECTIONS = [
-  { id: 'general', label: 'General', icon: SlidersHorizontal, description: 'Layout, keyboard, safety and reset.' },
+  { id: 'general', label: 'General', icon: SlidersHorizontal, description: 'Language, layout, keyboard, safety and reset.' },
   { id: 'generation', label: 'Generation', icon: Wand2, description: 'The composer, previews and starting values.' },
   { id: 'features', label: 'Features', icon: Puzzle, description: 'Upscaling and inpainting.' },
   { id: 'models', label: 'Models', icon: Boxes, description: 'What ComfyUI has installed and where it finds models.' },
@@ -160,6 +160,21 @@ function SwitchRow({ label, tag, description, checked, onChange, disabled }: { l
   return (
     <Row label={tag ? <>{label}{tag}</> : label} description={description} disabled={disabled}>
       <Switch label={label} checked={checked} onChange={onChange} disabled={disabled} />
+    </Row>
+  );
+}
+
+/** The interface language on this device. Automatic follows the browser; each language is named in itself. */
+function LanguageRow({ showToast }: { showToast: ShowToast }) {
+  useLanguage();
+  const preference = useLanguagePreference();
+  const automatic = languages.find((item) => item.value === browserLanguage())?.label || 'English';
+  const choose = (next: string) => {
+    setLanguage(next).catch(() => showToast(t('Couldn’t load that language'), 'error', { description: t('Make sure HEISS UI is running, then reload this page.') }));
+  };
+  return (
+    <Row label={t('Language')} description={t('Prompts, model names and workflows stay as they are.')}>
+      <StudioSelect value={preference} onChange={choose} options={[{ value: 'auto', label: t('Automatic ({language})', { language: automatic }) }, ...languages]} label={t('Language')} />
     </Row>
   );
 }
@@ -845,10 +860,8 @@ export function SettingsDialog({ view, open, section, onSectionChange, onClose, 
 
         {section === 'general' ? (
           <>
-            <Group title={t('Language')}>
-              <Row label={t('Interface language')} description={t('Changes labels and help text only. Your prompts, model names and workflow values stay unchanged.')}>
-                <StudioSelect value={language} onChange={setLanguage} options={[...languages]} label={t('Interface language')} />
-              </Row>
+            <Group>
+              <LanguageRow showToast={showToast} />
             </Group>
             {phoneDevice || prefs.fullStudioOnPhone ? <Group title={t("Layout")}>
               <SwitchRow label={t("Simple phone studio")} description={t("A simpler layout for making, browsing and sharing. Everything else stays on the computer.")} checked={!prefs.fullStudioOnPhone} onChange={(next) => setPrefs({ fullStudioOnPhone: !next })} />
