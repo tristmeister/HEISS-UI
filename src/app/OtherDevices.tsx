@@ -1,3 +1,5 @@
+import { formatList, fromServer, locale, msg, t, tn } from '../i18n/core.js';
+import { rich, useLanguage } from '../i18n/react';
 import React from 'react';
 import { KeyRound, LogOut, QrCode as QrIcon } from 'lucide-react';
 import { apiJson } from './api';
@@ -24,7 +26,7 @@ type TlsInfo = { configured: boolean; ok: boolean; error: string; certPath: stri
 
 function day(value: string) {
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+  return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString(locale(), { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
 /**
@@ -33,6 +35,7 @@ function day(value: string) {
  * they are kept; used from the next start.
  */
 function HttpsRows({ tls, supervised, restartHeiss, showToast, onSaved, Row, Status }: { tls: NonNullable<NetworkInfo['tls']>; supervised: boolean; restartHeiss: () => Promise<boolean>; showToast: ShowToast; onSaved: () => void } & Pick<Pieces, 'Row' | 'Status'>) {
+  useLanguage();
   const atComputer = useAtComputer();
   const [editing, setEditing] = React.useState(false);
   const [cert, setCert] = React.useState(tls.next.certPath || '');
@@ -49,43 +52,45 @@ function HttpsRows({ tls, supervised, restartHeiss, showToast, onSaved, Row, Sta
       await apiJson('/api/network/tls', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(off ? {} : { cert, key }) });
       setEditing(false);
       onSaved();
-      showToast(off ? 'HTTPS turns off when HEISS UI restarts' : 'Saved. HTTPS starts when HEISS UI restarts.', 'success');
+      showToast(off ? t('HTTPS turns off when HEISS UI restarts') : t('Saved. HTTPS starts when HEISS UI restarts.'), 'success');
     } catch (error) {
-      setProblem(error instanceof Error ? error.message : 'Those files can’t be used');
+      setProblem(error instanceof Error ? fromServer(error.message) : t('Those files can’t be used'));
     } finally {
       setBusy(false);
     }
   };
   const names = tls.names.filter((name) => !name.startsWith('*.'));
-  const label = tls.active ? <Status tone="ok">HTTPS on</Status>
-    : tls.configured && (!tls.ok || tls.problem) ? <Status tone="bad">HTTPS can’t start</Status>
-    : tls.configured ? <Status tone="warn">HTTPS set up</Status>
-    : <Status>HTTPS off</Status>;
-  const description = tls.active ? `Other devices connect securely on port ${tls.port}${names.length ? ` as ${names.join(', ')}` : ''}. Certificate valid until ${day(tls.validTo)}.`
-    : tls.configured && (!tls.ok || tls.problem) ? `${tls.problem || tls.error} Other devices can’t connect until it’s fixed. This computer still can.`
-    : tls.configured ? 'Starts when Open on other devices is on.'
-    : 'Traffic from other devices, including the studio password, isn’t encrypted. Fine at home; add a certificate for other networks.';
+  const label = tls.active ? <Status tone="ok">{t("HTTPS on")}</Status>
+    : tls.configured && (!tls.ok || tls.problem) ? <Status tone="bad">{t("HTTPS can’t start")}</Status>
+    : tls.configured ? <Status tone="warn">{t("HTTPS set up")}</Status>
+    : <Status>{t("HTTPS off")}</Status>;
+  const description = tls.active ? names.length
+      ? t('Other devices connect securely on port {port} as {names}. Certificate valid until {date}.', { port: String(tls.port), names: formatList(names), date: day(tls.validTo) })
+      : t('Other devices connect securely on port {port}. Certificate valid until {date}.', { port: String(tls.port), date: day(tls.validTo) })
+    : tls.configured && (!tls.ok || tls.problem) ? t('{problem} Other devices can’t connect until it’s fixed. This computer still can.', { problem: fromServer(tls.problem || tls.error) })
+    : tls.configured ? t('Starts when Open on other devices is on.')
+    : t('Traffic from other devices, including the studio password, isn’t encrypted. Fine at home; add a certificate for other networks.');
   return (
     <>
       <Row label={label} description={description} stacked={editing}>
         {editing ? (
           <form className="set-inline-form is-password" onSubmit={(event) => { event.preventDefault(); if (cert.trim() && key.trim() && !busy) save(); }}>
-            <input className="modal-input set-path-input" aria-label="Certificate file" placeholder="Certificate file (.crt or .pem)" value={cert} onChange={(event) => setCert(event.target.value)} spellCheck={false} autoComplete="off" autoFocus />
-            <input className="modal-input set-path-input" aria-label="Key file" placeholder="Key file (.key)" value={key} onChange={(event) => setKey(event.target.value)} spellCheck={false} autoComplete="off" />
-            <p className="set-inline-hint" aria-live="polite">{problem || 'Paths on this computer. With Tailscale, run tailscale cert with this computer’s name and paste the two files it creates.'}</p>
-            <button type="button" className="btn is-ghost" onClick={() => { setEditing(false); setProblem(''); }}>Cancel</button>
-            <button type="submit" className="btn is-primary" disabled={!cert.trim() || !key.trim() || busy}>{busy ? 'Checking…' : 'Save'}</button>
+            <input className="modal-input set-path-input" aria-label={t("Certificate file")} placeholder={t("Certificate file (.crt or .pem)")} value={cert} onChange={(event) => setCert(event.target.value)} spellCheck={false} autoComplete="off" autoFocus />
+            <input className="modal-input set-path-input" aria-label={t("Key file")} placeholder={t("Key file (.key)")} value={key} onChange={(event) => setKey(event.target.value)} spellCheck={false} autoComplete="off" />
+            <p className="set-inline-hint" aria-live="polite">{problem || t("Paths on this computer. With Tailscale, run tailscale cert with this computer’s name and paste the two files it creates.")}</p>
+            <button type="button" className="btn is-ghost" onClick={() => { setEditing(false); setProblem(''); }}>{t("Cancel")}</button>
+            <button type="submit" className="btn is-primary" disabled={!cert.trim() || !key.trim() || busy}>{busy ? t("Checking…") : t("Save")}</button>
           </form>
         ) : atComputer && !tls.fromShell ? (
           <>
-            {next.configured ? <button className="btn is-ghost" disabled={busy} onClick={() => save(true)}>Turn off</button> : null}
-            <button className="btn" onClick={() => setEditing(true)}>{next.configured ? 'Change' : 'Add certificate'}</button>
+            {next.configured ? <button className="btn is-ghost" disabled={busy} onClick={() => save(true)}>{t("Turn off")}</button> : null}
+            <button className="btn" onClick={() => setEditing(true)}>{next.configured ? t("Change") : t("Add certificate")}</button>
           </>
         ) : null}
       </Row>
       {pending ? (
-        <Row label="Waiting for a restart" description={next.configured ? `HTTPS${next.ok ? ` for ${next.names.join(', ')}` : ''} starts when HEISS UI restarts.` : 'HTTPS turns off when HEISS UI restarts.'}>
-          {supervised && atComputer ? <button className="btn" onClick={() => { restartHeiss(); }}>Restart now</button> : null}
+        <Row label={t("Waiting for a restart")} description={!next.configured ? t("HTTPS turns off when HEISS UI restarts.") : next.ok ? t("HTTPS for {names} starts when HEISS UI restarts.", { names: formatList(next.names) }) : t("HTTPS starts when HEISS UI restarts.")}>
+          {supervised && atComputer ? <button className="btn" onClick={() => { restartHeiss(); }}>{t("Restart now")}</button> : null}
         </Row>
       ) : null}
     </>
@@ -102,20 +107,25 @@ type Pieces = {
   Switch: React.ComponentType<{ checked: boolean; onChange: (next: boolean) => void; disabled?: boolean; label: string }>;
 };
 
+/** The server names a device "Windows PC · Chrome"; these halves are words, the rest are names. */
+const deviceWords: string[] = [msg('Android phone'), msg('Android tablet'), msg('Windows PC'), msg('Linux computer'), msg('Device')];
+const deviceName = (label: string) => label.split(' · ').map((part) => deviceWords.includes(part) ? t(part) : part).join(' · ');
+
 function ago(value: string) {
   const time = Date.parse(value || '');
   if (!Number.isFinite(time)) return '';
   const minutes = Math.round((Date.now() - time) / 60000);
-  if (minutes < 2) return 'just now';
-  if (minutes < 60) return `${minutes} min ago`;
+  if (minutes < 2) return t('just now');
+  if (minutes < 60) return tn(minutes, '{n} min ago', '{n} min ago');
   const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours} hour${hours === 1 ? '' : 's'} ago`;
+  if (hours < 24) return tn(hours, '{n} hour ago', '{n} hours ago');
   const days = Math.round(hours / 24);
-  return `${days} day${days === 1 ? '' : 's'} ago`;
+  return tn(days, '{n} day ago', '{n} days ago');
 }
 
 /** The studio password: set or changed here, typed twice like Hidden's, since devices can't reset it. */
 function StudioPasswordRow({ access, onSaved, showToast, Row, Status }: { access: AccessSettings | null; onSaved: () => void; showToast: ShowToast } & Pick<Pieces, 'Row' | 'Status'>) {
+  useLanguage();
   const atComputer = useAtComputer();
   const [editing, setEditing] = React.useState(false);
   const [password, setPassword] = React.useState('');
@@ -129,40 +139,40 @@ function StudioPasswordRow({ access, onSaved, showToast, Row, Status }: { access
       await apiJson('/api/access/studio-password', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password }) });
       close();
       onSaved();
-      showToast(state?.set ? 'Studio password changed. Other devices need to sign in again.' : 'Studio password set', 'success');
+      showToast(state?.set ? t('Studio password changed. Other devices need to sign in again.') : t('Studio password set'), 'success');
     } catch (error) {
-      showToast(error instanceof Error ? error.message : 'Couldn’t save the studio password', 'error');
+      showToast(error instanceof Error ? fromServer(error.message) : t('Couldn’t save the studio password'), 'error');
     } finally {
       setBusy(false);
     }
   };
   const canSave = password.length >= 8 && password === again && !busy;
-  const hint = !password ? 'At least 8 characters. Separate from the Hidden password; it only lets devices in.'
-    : password.length < 8 ? `${8 - password.length} more character${8 - password.length === 1 ? '' : 's'}.`
-    : again && again !== password ? 'The two don’t match yet.'
-    : !again ? 'Type it again.'
-    : passwordStrength(password) > 0.6 ? 'Strong enough.' : 'It works, but a longer one is safer.';
+  const hint = !password ? t('At least 8 characters. Separate from the Hidden password; it only lets devices in.')
+    : password.length < 8 ? tn(8 - password.length, '{n} more character.', '{n} more characters.')
+    : again && again !== password ? t('The two don’t match yet.')
+    : !again ? t('Type it again.')
+    : passwordStrength(password) > 0.6 ? t('Strong enough.') : t('It works, but a longer one is safer.');
   const label = !state ? <Skeleton className="skeleton-text short" />
-    : state.set ? <Status tone="ok">Studio password set</Status>
-    : state.hidden ? <Status tone="warn">Using the Hidden password</Status>
-    : <Status tone="warn">No studio password</Status>;
+    : state.set ? <Status tone="ok">{t("Studio password set")}</Status>
+    : state.hidden ? <Status tone="warn">{t("Using the Hidden password")}</Status>
+    : <Status tone="warn">{t("No studio password")}</Status>;
   const description = !state ? undefined
-    : !atComputer ? 'Other devices sign in with it. Set it on the computer running HEISS UI.'
-    : state.set ? 'Other devices sign in with it. Changing it signs every device out.'
-    : state.hidden ? 'Other devices sign in with the Hidden password for now. Set a studio password to keep them separate.'
-    : 'Other devices need it to sign in.';
+    : !atComputer ? t('Other devices sign in with it. Set it on the computer running HEISS UI.')
+    : state.set ? t('Other devices sign in with it. Changing it signs every device out.')
+    : state.hidden ? t('Other devices sign in with the Hidden password for now. Set a studio password to keep them separate.')
+    : t('Other devices need it to sign in.');
   return (
     <Row label={label} description={description} stacked={editing}>
       {editing ? (
         <form className="set-inline-form is-password" onSubmit={(event) => { event.preventDefault(); if (canSave) save(); }}>
-          <input className="modal-input" type="password" autoComplete="new-password" aria-label="Studio password" placeholder="Studio password" value={password} onChange={(event) => setPassword(event.target.value)} autoFocus />
-          <input className="modal-input" type="password" autoComplete="new-password" aria-label="Studio password again" placeholder="Again" value={again} onChange={(event) => setAgain(event.target.value)} />
+          <input className="modal-input" type="password" autoComplete="new-password" aria-label={t("Studio password")} placeholder={t("Studio password")} value={password} onChange={(event) => setPassword(event.target.value)} autoFocus />
+          <input className="modal-input" type="password" autoComplete="new-password" aria-label={t("Studio password again")} placeholder={t("Again")} value={again} onChange={(event) => setAgain(event.target.value)} />
           <p className="set-inline-hint" aria-live="polite">{hint}</p>
-          <button type="button" className="btn is-ghost" onClick={close}>Cancel</button>
-          <button type="submit" className="btn is-primary" disabled={!canSave}>{busy ? 'Saving…' : 'Save'}</button>
+          <button type="button" className="btn is-ghost" onClick={close}>{t("Cancel")}</button>
+          <button type="submit" className="btn is-primary" disabled={!canSave}>{busy ? t("Saving…") : t("Save")}</button>
         </form>
       ) : atComputer && state ? (
-        <button className={cn('btn', !state.set && 'is-primary')} onClick={() => setEditing(true)}><KeyRound size={14} /> {state.set ? 'Change' : 'Set'}</button>
+        <button className={cn('btn', !state.set && 'is-primary')} onClick={() => setEditing(true)}><KeyRound size={14} /> {state.set ? t("Change") : t("Set")}</button>
       ) : null}
     </Row>
   );
@@ -170,17 +180,18 @@ function StudioPasswordRow({ access, onSaved, showToast, Row, Status }: { access
 
 /** One address to open on a phone: copy it, or show it as a code to scan. */
 function AddressRow({ url, detail, open, onToggle, copyToClipboard, Row }: { url: string; detail: string; open: boolean; onToggle: () => void; copyToClipboard: (text: string) => Promise<boolean> } & Pick<Pieces, 'Row'>) {
+  useLanguage();
   const copy = useCopyFeedback();
   return (
     <>
       <Row label={<span className="set-model-name">{url}</span>} description={detail}>
-        <button className={cn('btn is-ghost', open && 'is-active')} aria-expanded={open} aria-label={open ? `Hide QR code for ${url}` : `Show QR code for ${url}`} onClick={onToggle}><QrIcon size={14} /></button>
-        <button className="btn" onClick={() => copy.copyWith(() => copyToClipboard(url), url)}><CopyIcon copied={copy.copied === url} /> {copy.copied === url ? 'Copied' : 'Copy'}</button>
+        <button className={cn('btn is-ghost', open && 'is-active')} aria-expanded={open} aria-label={open ? t("Hide QR code for {url}", { url }) : t("Show QR code for {url}", { url })} onClick={onToggle}><QrIcon size={14} /></button>
+        <button className="btn" onClick={() => copy.copyWith(() => copyToClipboard(url), url)}><CopyIcon copied={copy.copied === url} /> {copy.copied === url ? t("Copied") : t("Copy")}</button>
       </Row>
       {open ? (
         <div className="set-qr">
-          <QrCode value={url} label={`QR code for ${url}`} />
-          <p>Scan with your phone’s camera, then sign in with the studio password.</p>
+          <QrCode value={url} label={t("QR code for {url}", { url })} />
+          <p>{t("Scan with your phone’s camera, then sign in with the studio password.")}</p>
         </div>
       ) : null}
     </>
@@ -202,6 +213,7 @@ export function OtherDevicesGroup({ canChange, confirmAction, restartHeiss, rest
   copyToClipboard: (text: string) => Promise<boolean>;
   showToast: ShowToast;
 } & Pieces) {
+  useLanguage();
   const atComputer = useAtComputer();
   const [network, setNetwork] = React.useState<NetworkInfo | null>(null);
   const [access, setAccess] = React.useState<AccessSettings | null>(null);
@@ -222,8 +234,8 @@ export function OtherDevicesGroup({ canChange, confirmAction, restartHeiss, rest
   // With HTTPS the certificate's names are the way in; without it, this computer's addresses.
   // Set up but not running (a bad certificate, a busy port): the network stays closed, and the HTTPS row says why.
   const entries = tls?.configured && !tls.active ? [] : tls?.active
-    ? tls.names.filter((name) => !name.startsWith('*.')).map((name) => ({ key: name, url: `https://${name.includes(':') ? `[${name}]` : name}:${tls.port}`, detail: 'HTTPS, from the certificate', virtual: false }))
-    : (network?.interfaces || []).map((item) => ({ key: `${item.name}-${item.address}`, url: lanUrl(item.address), detail: `${item.name}${item.likelyVirtual ? ' · probably a VPN or virtual adapter' : ''}`, virtual: item.likelyVirtual }));
+    ? tls.names.filter((name) => !name.startsWith('*.')).map((name) => ({ key: name, url: `https://${name.includes(':') ? `[${name}]` : name}:${tls.port}`, detail: t("HTTPS, from the certificate"), virtual: false }))
+    : (network?.interfaces || []).map((item) => ({ key: `${item.name}-${item.address}`, url: lanUrl(item.address), detail: item.likelyVirtual ? t('{name} · probably a VPN or virtual adapter', { name: item.name }) : item.name, virtual: item.likelyVirtual }));
   // One real address: show its code straight away, it's what people came for.
   const real = entries.filter((item) => !item.virtual);
   const shownCode = openCode || (real.length === 1 ? real[0].key : '');
@@ -232,11 +244,11 @@ export function OtherDevicesGroup({ canChange, confirmAction, restartHeiss, rest
   const toggle = async (next: boolean) => {
     if (!lan) return;
     if (lan.supervised && !await confirmAction({
-      title: next ? 'Open on other devices?' : 'Close to other devices?',
+      title: next ? t('Open on other devices?') : t('Close to other devices?'),
       description: next
-        ? 'Running generations stop and this page reloads.'
-        : 'Running generations stop and other devices disconnect.',
-      action: 'Restart HEISS UI'
+        ? t('Running generations stop and this page reloads.')
+        : t('Running generations stop and other devices disconnect.'),
+      action: t("Restart HEISS UI")
     })) return;
     setBusy(true);
     try {
@@ -244,7 +256,7 @@ export function OtherDevicesGroup({ canChange, confirmAction, restartHeiss, rest
       await load();
       if (result.restartNeeded && lan.supervised) restartHeiss({ lan: next });
     } catch (error) {
-      showToast(error instanceof Error ? error.message : 'Couldn’t change the setting', 'error');
+      showToast(error instanceof Error ? fromServer(error.message) : t('Couldn’t change the setting'), 'error');
     } finally {
       setBusy(false);
     }
@@ -252,55 +264,57 @@ export function OtherDevicesGroup({ canChange, confirmAction, restartHeiss, rest
 
   const setAdmin = async (enabled: boolean) => {
     if (enabled && !await confirmAction({
-      title: 'Trust other devices with admin?',
-      description: 'Signed-in devices can then update HEISS UI, install nodes and models, change the output folder and clear the gallery.',
-      action: 'Allow admin'
+      title: t("Trust other devices with admin?"),
+      description: t("Signed-in devices can then update HEISS UI, install nodes and models, change the output folder and clear the gallery."),
+      action: t("Allow admin")
     })) return;
     try {
       const result = await apiJson<{ adminFromDevices: boolean }>('/api/access/admin', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ enabled }) });
       setAccess((current) => current ? { ...current, adminFromDevices: result.adminFromDevices } : current);
     } catch (error) {
-      showToast(error instanceof Error ? error.message : 'Couldn’t change the setting', 'error');
+      showToast(error instanceof Error ? fromServer(error.message) : t('Couldn’t change the setting'), 'error');
     }
   };
 
   const signOutAll = async () => {
     if (!await confirmAction({
-      title: 'Sign out all devices?',
-      description: 'They need the studio password to sign in again. This computer isn’t affected.',
-      action: 'Sign out all',
+      title: t("Sign out all devices?"),
+      description: t("They need the studio password to sign in again. This computer isn’t affected."),
+      action: t("Sign out all"),
       destructive: true
     })) return;
     try {
       await apiJson('/api/access/sign-out-all', { method: 'POST' });
       await loadAccess();
-      showToast('All devices signed out', 'success');
+      showToast(t("All devices signed out"), 'success');
     } catch (error) {
-      showToast(error instanceof Error ? error.message : 'Couldn’t sign the devices out', 'error');
+      showToast(error instanceof Error ? fromServer(error.message) : t('Couldn’t sign the devices out'), 'error');
     }
   };
 
   const description = !lan ? undefined
-    : lan.source === 'flag' ? 'On because HEISS UI was started with --lan.'
-    : lan.source === 'shell' ? 'Set by HOST when HEISS UI was started, so it can’t be changed here.'
-    : restarting ? 'Restarting…'
-    : pending ? (lan.supervised ? `${lan.saved ? 'Turns on' : 'Turns off'} when HEISS UI restarts.` : `${lan.saved ? 'Turns on' : 'Turns off'} the next time you start HEISS UI.`)
-    : on ? 'Phones and other computers on this network can open the studio after signing in.'
-    : 'Lets phones and other computers on this network open the studio. Switching restarts HEISS UI.';
+    : lan.source === 'flag' ? t('On because HEISS UI was started with --lan.')
+    : lan.source === 'shell' ? t('Set by HOST when HEISS UI was started, so it can’t be changed here.')
+    : restarting ? t('Restarting…')
+    : pending ? (lan.supervised
+      ? lan.saved ? t('Turns on when HEISS UI restarts.') : t('Turns off when HEISS UI restarts.')
+      : lan.saved ? t('Turns on the next time you start HEISS UI.') : t('Turns off the next time you start HEISS UI.'))
+    : on ? t('Phones and other computers on this network can open the studio after signing in.')
+    : t('Lets phones and other computers on this network open the studio. Switching restarts HEISS UI.');
   const noPassword = Boolean(access && !access.studioPassword.set && !access.studioPassword.hidden);
   const devices = access?.devices || [];
 
   return (
     <>
-      <Group title="Other devices" note="Only on a network you trust.">
+      <Group title={t("Other devices")} note={t("Only on a network you trust.")}>
         {lan ? (
-          <Row label="Open on other devices" description={description} disabled={busy || restarting}>
-            {pending && lan.supervised && !restarting ? <button className="btn" onClick={restartNow}>Restart now</button> : null}
-            <Switch label="Open on other devices" checked={forced ? on : lan.saved} disabled={!canChange || forced || busy || restarting} onChange={toggle} />
+          <Row label={t("Open on other devices")} description={description} disabled={busy || restarting}>
+            {pending && lan.supervised && !restarting ? <button className="btn" onClick={restartNow}>{t("Restart now")}</button> : null}
+            <Switch label={t("Open on other devices")} checked={forced ? on : lan.saved} disabled={!canChange || forced || busy || restarting} onChange={toggle} />
           </Row>
         ) : !network ? <Row label={<Skeleton className="skeleton-text short" />} /> : null}
         {(on || lan?.saved) && noPassword ? (
-          <Row label={<Status tone="warn">Needs a studio password</Status>} description="Other devices need it to sign in. Set it below." />
+          <Row label={<Status tone="warn">{t("Needs a studio password")}</Status>} description={t("Other devices need it to sign in. Set it below.")} />
         ) : null}
         {on ? entries.map((item) => (
           <AddressRow
@@ -313,13 +327,16 @@ export function OtherDevicesGroup({ canChange, confirmAction, restartHeiss, rest
             Row={Row}
           />
         )) : null}
-        {on && network && !entries.length && !(tls?.configured && !tls.ok) ? <Row label="No network address" description="This computer isn’t on a local network right now." /> : null}
+        {on && network && !entries.length && !(tls?.configured && !tls.ok) ? <Row label={t("No network address")} description={t("This computer isn’t on a local network right now.")} /> : null}
         {/* HTTPS only matters for other devices, so it lives with them, folded away. */}
         {tls && (on || lan?.saved || tls.configured) ? (
           <SettingsDrawer
             id="set-https"
             title="HTTPS"
-            description={<>{tls.active ? 'On' : tls.configured && (!tls.ok || tls.problem) ? 'Set up, but it can’t start' : tls.configured ? 'Set up' : 'Off'} · uses a certificate you already have, such as one from <code>tailscale cert</code></>}
+            description={tls.active ? rich('On · uses a certificate you already have, such as one from <code>tailscale cert</code>')
+              : tls.configured && (!tls.ok || tls.problem) ? rich('Set up, but it can’t start · uses a certificate you already have, such as one from <code>tailscale cert</code>')
+              : tls.configured ? rich('Set up · uses a certificate you already have, such as one from <code>tailscale cert</code>')
+              : rich('Off · uses a certificate you already have, such as one from <code>tailscale cert</code>')}
             defaultOpen={Boolean(tls.configured && (!tls.ok || tls.problem))}
           >
             <HttpsRows tls={tls} supervised={Boolean(lan?.supervised)} restartHeiss={restartHeiss} showToast={showToast} onSaved={load} Row={Row} Status={Status} />
@@ -327,31 +344,33 @@ export function OtherDevicesGroup({ canChange, confirmAction, restartHeiss, rest
         ) : null}
       </Group>
 
-      <Group title="Signing in">
+      <Group title={t("Signing in")}>
         <StudioPasswordRow access={access} onSaved={loadAccess} showToast={showToast} Row={Row} Status={Status} />
         <Row
-          label="Trust other devices with admin"
-          description={`Lets signed-in devices update HEISS UI, install nodes and models, change the output folder and clear the gallery.${atComputer ? '' : ' Only the computer running HEISS UI can change this.'}`}
+          label={t("Trust other devices with admin")}
+          description={atComputer
+            ? t("Lets signed-in devices update HEISS UI, install nodes and models, change the output folder and clear the gallery.")
+            : t("Lets signed-in devices update HEISS UI, install nodes and models, change the output folder and clear the gallery. Only the computer running HEISS UI can change this.")}
           disabled={!atComputer || !access}
         >
-          <Switch label="Trust other devices with admin" checked={Boolean(access?.adminFromDevices)} disabled={!atComputer || !access} onChange={setAdmin} />
+          <Switch label={t("Trust other devices with admin")} checked={Boolean(access?.adminFromDevices)} disabled={!atComputer || !access} onChange={setAdmin} />
         </Row>
         {!atComputer ? (
-          <Row label="Sign out this device" description="The studio password is needed again next time.">
-            <button className="btn" onClick={() => apiJson('/api/access/sign-out', { method: 'POST' }).catch(() => null).then(() => window.location.reload())}><LogOut size={14} /> Sign out</button>
+          <Row label={t("Sign out this device")} description={t("The studio password is needed again next time.")}>
+            <button className="btn" onClick={() => apiJson('/api/access/sign-out', { method: 'POST' }).catch(() => null).then(() => window.location.reload())}><LogOut size={14} />{t("Sign out")}</button>
           </Row>
         ) : null}
       </Group>
 
       {canChange && (devices.length || (atComputer && on)) ? (
-        <Group title="Signed-in devices" note={devices.length ? 'Devices stay signed in for a week.' : undefined}>
+        <Group title={t("Signed-in devices")} note={devices.length ? t("Devices stay signed in for a week.") : undefined}>
           {devices.map((device) => (
-            <Row key={device.id} label={device.current ? `${device.label} · this device` : device.label} description={`Signed in ${ago(device.createdAt)} · last seen ${ago(device.lastSeenAt)}`} />
+            <Row key={device.id} label={device.current ? t("{device} · this device", { device: deviceName(device.label) }) : deviceName(device.label)} description={t("Signed in {since} · last seen {seen}", { since: ago(device.createdAt), seen: ago(device.lastSeenAt) })} />
           ))}
-          {!devices.length ? <Row label="No devices signed in" description="Devices appear here after they sign in." /> : null}
+          {!devices.length ? <Row label={t("No devices signed in")} description={t("Devices appear here after they sign in.")} /> : null}
           {atComputer && devices.length ? (
-            <Row label="Sign out all devices" description="They need the studio password to sign in again.">
-              <button className="btn is-danger-soft" onClick={signOutAll}><LogOut size={14} /> Sign out all</button>
+            <Row label={t("Sign out all devices")} description={t("They need the studio password to sign in again.")}>
+              <button className="btn is-danger-soft" onClick={signOutAll}><LogOut size={14} />{t("Sign out all")}</button>
             </Row>
           ) : null}
         </Group>

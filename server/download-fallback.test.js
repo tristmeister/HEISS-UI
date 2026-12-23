@@ -29,7 +29,7 @@ test("a catalog entry carries the other builds of its part, and who publishes ea
   assert.equal(first.alternatives[0].id, "encoder:qwen3_4b:1");
   assert.equal(catalogDownload("encoder:qwen3_4b:1").alternatives.length, 0);
   assert.equal(catalogDownload("encoder:qwen3_4b:x"), null);
-  assert.deepEqual(downloadSource(first.alternatives[0].url), { source: "Comfy-Org", repo: "Comfy-Org/z_image_turbo" });
+  assert.deepEqual(downloadSource(first.alternatives[0].url), { source: "Comfy-Org", repo: "Comfy-Org/Z-Image-Turbo" });
 });
 
 test("a build gone from its address falls back to the next one by itself", async () => {

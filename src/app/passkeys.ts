@@ -6,10 +6,12 @@
  * setups), a device passkey stands in: see below.
  */
 
+import { msg, t } from '../i18n/core.js';
+
 export type PasskeySupport = {
   /** Platform biometrics can be offered here, right now. */
   available: boolean;
-  /** What to call it: "Touch ID", "Windows Hello", "Face ID" or "a passkey". */
+  /** What to call it: "Touch ID", "Windows Hello", "Face ID" or "a passkey", in the interface language. */
   label: string;
   /** Why it cannot be offered, in the person's terms. Empty when available. */
   reason: string;
@@ -17,34 +19,35 @@ export type PasskeySupport = {
   localhostUrl: string;
 };
 
+/** In English, as it is kept with the passkey; shown with t(). */
 export function platformLabel() {
   const ua = navigator.userAgent;
   const platform = (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform || navigator.platform || "";
   if (/iPhone|iPad|iPod/.test(ua)) return "Face ID";
   if (/Mac/i.test(platform) || /Macintosh/.test(ua)) return "Touch ID";
   if (/Win/i.test(platform) || /Windows/.test(ua)) return "Windows Hello";
-  if (/Android/.test(ua)) return "your fingerprint";
-  return "a passkey";
+  if (/Android/.test(ua)) return msg("your fingerprint");
+  return msg("a passkey");
 }
 
 const isIpAddress = (host: string) => /^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host.includes(":") || host === "[::1]";
 
 export async function passkeySupport(): Promise<PasskeySupport> {
-  const label = platformLabel();
+  const label = t(platformLabel());
   const host = window.location.hostname;
   const loopback = host === "127.0.0.1" || host === "[::1]" || host === "::1";
   const localhostUrl = loopback ? `${window.location.protocol}//localhost${window.location.port ? `:${window.location.port}` : ""}${window.location.pathname}` : "";
   if (!window.isSecureContext || !("PublicKeyCredential" in window)) {
-    return { available: false, label, localhostUrl, reason: `${label} only works on this computer or over HTTPS. Use the password here.` };
+    return { available: false, label, localhostUrl, reason: t("{label} only works on this computer or over HTTPS. Use the password here.", { label }) };
   }
   if (isIpAddress(host)) {
-    return { available: false, label, localhostUrl, reason: loopback ? `${label} needs HEISS UI opened at localhost, not ${host}.` : `${label} isn’t available over the network. Use the password here.` };
+    return { available: false, label, localhostUrl, reason: loopback ? t("{label} needs HEISS UI opened at localhost, not {host}.", { label, host }) : t("{label} isn’t available over the network. Use the password here.", { label }) };
   }
   try {
     const platform = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
-    if (!platform) return { available: false, label, localhostUrl: "", reason: `${label} isn’t set up on this device.` };
+    if (!platform) return { available: false, label, localhostUrl: "", reason: t("{label} isn’t set up on this device.", { label }) };
   } catch {
-    return { available: false, label, localhostUrl: "", reason: `${label} isn’t available in this browser.` };
+    return { available: false, label, localhostUrl: "", reason: t("{label} isn’t available in this browser.", { label }) };
   }
   return { available: true, label, localhostUrl: "", reason: "" };
 }
@@ -85,7 +88,7 @@ async function evaluate(id: string, salt: string) {
     }
   }) as PublicKeyCredential | null;
   const first = assertion ? prfOf(assertion)?.results?.first : undefined;
-  if (!assertion || !first) throw new PasskeyWithoutSecretError("This passkey can’t unlock Hidden. Use the password.");
+  if (!assertion || !first) throw new PasskeyWithoutSecretError(msg("This passkey can’t unlock Hidden. Use the password."));
   return { id: toBase64url(assertion.rawId), prf: toBase64url(first) };
 }
 
@@ -118,16 +121,16 @@ async function secretsTx<T>(mode: IDBTransactionMode, run: (store: IDBObjectStor
 type StoredSecret = { key: CryptoKey; iv: Uint8Array; data: ArrayBuffer };
 
 export async function keepDeviceSecret(id: string, secret: string) {
-  const key = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+  const key = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]); // i18n-ignore
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  const data = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, fromBase64url(secret));
+  const data = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, fromBase64url(secret)); // i18n-ignore
   await secretsTx("readwrite", (store) => store.put({ key, iv, data } satisfies StoredSecret, id));
 }
 
 async function deviceSecret(id: string) {
   const stored = await secretsTx<StoredSecret | undefined>("readonly", (store) => store.get(id)).catch(() => undefined);
   if (!stored) return "";
-  return toBase64url(await crypto.subtle.decrypt({ name: "AES-GCM", iv: stored.iv as BufferSource }, stored.key, stored.data));
+  return toBase64url(await crypto.subtle.decrypt({ name: "AES-GCM", iv: stored.iv as BufferSource }, stored.key, stored.data)); // i18n-ignore
 }
 
 export async function hasDeviceSecret(id: string) {
@@ -151,15 +154,15 @@ export async function registerPasskey(): Promise<RegisteredPasskey> {
   const credential = await navigator.credentials.create({
     publicKey: {
       challenge: crypto.getRandomValues(new Uint8Array(32)),
-      rp: { id: window.location.hostname, name: "HEISS UI Hidden" },
-      user: { id: crypto.getRandomValues(new Uint8Array(16)), name: "Hidden", displayName: "HEISS UI · Hidden" },
+      rp: { id: window.location.hostname, name: "HEISS UI Hidden" } /* i18n-ignore */,
+      user: { id: crypto.getRandomValues(new Uint8Array(16)), name: "Hidden", displayName: "HEISS UI · Hidden" } /* i18n-ignore */,
       pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
       authenticatorSelection: { authenticatorAttachment: "platform", residentKey: "preferred", userVerification: "required" },
       timeout: 60_000,
       extensions: { prf: { eval: { first: fromBase64url(salt) } } } as AuthenticationExtensionsClientInputs
     }
   }) as PublicKeyCredential | null;
-  if (!credential) throw new Error("No passkey was created.");
+  if (!credential) throw new Error(msg("No passkey was created."));
   const id = toBase64url(credential.rawId);
   const prf = prfOf(credential);
   // Chrome answers with the secret straight away; Safari and Windows only say it is possible.
@@ -169,7 +172,7 @@ export async function registerPasskey(): Promise<RegisteredPasskey> {
     if (evaluated) return { mode: "prf", id, salt, prf: evaluated.prf };
   }
   const publicKey = (credential.response as AuthenticatorAttestationResponse).getPublicKey?.();
-  if (!publicKey) throw new PasskeyWithoutSecretError("This passkey can’t unlock Hidden. Use the password.");
+  if (!publicKey) throw new PasskeyWithoutSecretError(msg("This passkey can’t unlock Hidden. Use the password."));
   return { mode: "device", id, publicKey: toBase64url(publicKey) };
 }
 
@@ -183,7 +186,7 @@ export async function unlockWithPasskey(passkeys: PasskeyOption[], challenge: st
   for (const passkey of passkeys) {
     if (passkey.kind !== "device" || await hasDeviceSecret(passkey.id)) usable.push(passkey);
   }
-  if (!usable.length) throw new Error("No passkey for Hidden is set up in this browser. Use the password.");
+  if (!usable.length) throw new Error(msg("No passkey for Hidden is set up in this browser. Use the password."));
   const prfKeys = usable.filter((passkey) => passkey.kind === "prf" && passkey.salt);
   const assertion = await navigator.credentials.get({
     publicKey: {
@@ -195,7 +198,7 @@ export async function unlockWithPasskey(passkeys: PasskeyOption[], challenge: st
       ...(prfKeys.length ? { extensions: { prf: { evalByCredential: Object.fromEntries(prfKeys.map((passkey) => [passkey.id, { first: fromBase64url(passkey.salt!) }])) } } as AuthenticationExtensionsClientInputs } : {})
     }
   }) as PublicKeyCredential | null;
-  if (!assertion) throw new Error("No passkey responded. Use the password.");
+  if (!assertion) throw new Error(msg("No passkey responded. Use the password."));
   const id = toBase64url(assertion.rawId);
   const used = usable.find((passkey) => passkey.id === id);
   if (used?.kind === "device") {
@@ -209,6 +212,6 @@ export async function unlockWithPasskey(passkeys: PasskeyOption[], challenge: st
     };
   }
   const first = prfOf(assertion)?.results?.first;
-  if (!first) throw new PasskeyWithoutSecretError("This passkey can’t unlock Hidden. Use the password.");
+  if (!first) throw new PasskeyWithoutSecretError(msg("This passkey can’t unlock Hidden. Use the password."));
   return { id, prf: toBase64url(first) };
 }

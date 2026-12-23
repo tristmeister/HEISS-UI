@@ -25,27 +25,27 @@ export const MAX_BATCH = 8;
 // length only.
 export const encoderDownloads = {
   clip_l: [{ file: "clip_l.safetensors", url: hf("comfyanonymous/flux_text_encoders", "clip_l.safetensors"), bytes: 246_144_152, sha256: "660c6f5b1abae9dc498ac2d21e1347d2abdb0cf6c0c0c8576cd796491d9a6cdd" }],
-  clip_g: [{ file: "clip_g.safetensors", url: hf("Comfy-Org/stable-diffusion-3.5-fp8", "text_encoders/clip_g.safetensors"), bytes: 1_389_382_176, sha256: "ec310df2af79c318e24d20511b601a591ca8cd4f1fce1d8dff822a356bcdb1f4" }],
+  clip_g: [{ file: "clip_g.safetensors", url: hf("Comfy-Org/stable-diffusion-3.5", "text_encoders/clip_g.safetensors"), bytes: 1_389_382_176, sha256: "ec310df2af79c318e24d20511b601a591ca8cd4f1fce1d8dff822a356bcdb1f4" }],
   t5xl: [{ file: "pony-v7-pile-t5xl.fp16.safetensors", url: hf("purplesmartai/pony-v7-base", "text_encoder/model.fp16.safetensors"), bytes: 2_950_448_704, sha256: "decf9b70814ed5e9965bfca9fbd0483462e2bf743790663025b7742f8c014c72" }],
   t5xxl: [
     { file: "t5xxl_fp8_e4m3fn_scaled.safetensors", fp8: true, url: hf("comfyanonymous/flux_text_encoders", "t5xxl_fp8_e4m3fn_scaled.safetensors"), bytes: 5_157_348_688, sha256: "a498f0485dc9536735258018417c3fd7758dc3bccc0a645feaa472b34955557a" },
     { file: "t5xxl_fp16.safetensors", url: hf("comfyanonymous/flux_text_encoders", "t5xxl_fp16.safetensors"), bytes: 9_787_841_024, sha256: "6e480b09fae049a72d2a8c5fbccb8d3e92febeb233bbe9dfe7256958a9167635" }
   ],
   umt5xxl: [
-    { file: "umt5_xxl_fp8_e4m3fn_scaled.safetensors", fp8: true, url: hf("Comfy-Org/Wan_2.1_ComfyUI_repackaged", "split_files/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors"), bytes: 6_735_906_897, sha256: "c3355d30191f1f066b26d93fba017ae9809dce6c627dda5f6a66eaa651204f68" },
-    { file: "umt5_xxl_fp16.safetensors", url: hf("Comfy-Org/Wan_2.1_ComfyUI_repackaged", "split_files/text_encoders/umt5_xxl_fp16.safetensors"), bytes: 11_366_399_385, sha256: "7b8850f1961e1cf8a77cca4c964a358d303f490833c6c087d0cff4b2f99db2af" }
+    { file: "umt5_xxl_fp8_e4m3fn_scaled.safetensors", fp8: true, url: hf("Comfy-Org/Wan-2.1", "split_files/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors"), bytes: 6_735_906_897, sha256: "c3355d30191f1f066b26d93fba017ae9809dce6c627dda5f6a66eaa651204f68" },
+    { file: "umt5_xxl_fp16.safetensors", url: hf("Comfy-Org/Wan-2.1", "split_files/text_encoders/umt5_xxl_fp16.safetensors"), bytes: 11_366_399_385, sha256: "7b8850f1961e1cf8a77cca4c964a358d303f490833c6c087d0cff4b2f99db2af" }
   ],
-  byt5_glyph: [{ file: "byt5_small_glyphxl_fp16.safetensors", url: hf("Comfy-Org/HunyuanVideo_1.5_repackaged", "split_files/text_encoders/byt5_small_glyphxl_fp16.safetensors"), bytes: 438_643_184, sha256: "516910bb4c9b225370290e40585d1b0e6c8cd3583690f7eec2f7fb593990fb48" }],
+  byt5_glyph: [{ file: "byt5_small_glyphxl_fp16.safetensors", url: hf("Comfy-Org/Hunyuan-Video-1.5", "split_files/text_encoders/byt5_small_glyphxl_fp16.safetensors"), bytes: 438_643_184, sha256: "516910bb4c9b225370290e40585d1b0e6c8cd3583690f7eec2f7fb593990fb48" }],
   qwen3_06b: [{ file: "qwen_3_06b_base.safetensors", url: hf("circlestone-labs/Anima", "split_files/text_encoders/qwen_3_06b_base.safetensors"), bytes: 1_192_135_096, sha256: "cd2a512003e2f9f3cd3c32a9c3573f820bb28c940f73c57b1ddaa983d9223eba" }],
   // "Heretic" builds are abliterated with the Heretic tool; DreamFast and ethanfel
   // ship them converted for ComfyUI's single-file loaders.
   qwen3_4b: [
     { file: "qwen3-4b-heretic_fp8_e4m3fn.safetensors", url: hf("DreamFast/qwen3-4b-heretic", "comfyui/qwen3-4b-heretic_fp8_e4m3fn.safetensors"), bytes: 4_411_666_704, sha256: "f4ce8b26dcb710a73d3e81fd4bdb10daf8d063496b23655de4aa2e435b5f2d18" },
-    { file: "qwen_3_4b.safetensors", url: hf("Comfy-Org/z_image_turbo", "split_files/text_encoders/qwen_3_4b.safetensors"), bytes: 8_044_982_048, sha256: "6c671498573ac2f7a5501502ccce8d2b08ea6ca2f661c458e708f36b36edfc5a" }
+    { file: "qwen_3_4b.safetensors", url: hf("Comfy-Org/Z-Image-Turbo", "split_files/text_encoders/qwen_3_4b.safetensors"), bytes: 8_044_982_048, sha256: "6c671498573ac2f7a5501502ccce8d2b08ea6ca2f661c458e708f36b36edfc5a" }
   ],
   qwen3_8b: [
     { file: "qwen3-8b-heretic_fp8_e4m3fn.safetensors", fp8: true, url: hf("DreamFast/qwen3-8b-heretic", "comfyui/qwen3-8b-heretic_fp8_e4m3fn.safetensors"), bytes: 9_435_845_548, sha256: "7869b38a7830fd021e36a1f00a1e012ac5c9afe36b974a8e5e67b311e654443e" },
-    { file: "qwen_3_8b_fp8mixed.safetensors", fp8: true, url: hf("Comfy-Org/vae-text-encorder-for-flux-klein-9b", "split_files/text_encoders/qwen_3_8b_fp8mixed.safetensors"), bytes: 8_664_848_742, sha256: "abad16806e0cbabc54e0325d6565847443fe396d5f0be38bb3cd3fe75a1201d6" }
+    { file: "qwen_3_8b_fp8mixed.safetensors", fp8: true, url: hf("Comfy-Org/Flux-2-Klein-9B", "split_files/text_encoders/qwen_3_8b_fp8mixed.safetensors"), bytes: 8_664_848_742, sha256: "abad16806e0cbabc54e0325d6565847443fe396d5f0be38bb3cd3fe75a1201d6" }
   ],
   qwen3vl_4b: [
     { file: "qwen3-vl-4b-heretic_fp8_e4m3fn.safetensors", fp8: true, url: hf("DreamFast/Qwen3-VL-4b-Heretic-ComfyUI", "qwen3-vl-4b-heretic_fp8_e4m3fn.safetensors"), bytes: 4_831_492_476, sha256: "7443c2b8df026a3271b3095d5d1dc07800dc5cf460b6e3586692253c7a7bc17c" },
@@ -83,18 +83,18 @@ export const encoderDownloads = {
   ],
   qwen25vl_7b: [
     { file: "qwen_2.5_vl_7b_huihui_abliterated_int8_convrot.safetensors", url: hf("ethanfel/Qwen2.5-VL-7B-Huihui-Abliterated-ComfyUI-ConvRot-INT8", "qwen_2.5_vl_7b_huihui_abliterated_int8_convrot.safetensors"), bytes: 10_064_106_602, sha256: "3dc4aae7dc34000c95de546cb220f1b67e51c86d7095fb9e3d19cec7032f5df7" },
-    { file: "qwen_2.5_vl_7b_fp8_scaled.safetensors", fp8: true, url: hf("Comfy-Org/Qwen-Image_ComfyUI", "split_files/text_encoders/qwen_2.5_vl_7b_fp8_scaled.safetensors"), bytes: 9_384_670_680, sha256: "cb5636d852a0ea6a9075ab1bef496c0db7aef13c02350571e388aea959c5c0b4" }
+    { file: "qwen_2.5_vl_7b_fp8_scaled.safetensors", fp8: true, url: hf("Comfy-Org/Qwen-Image", "split_files/text_encoders/qwen_2.5_vl_7b_fp8_scaled.safetensors"), bytes: 9_384_670_680, sha256: "cb5636d852a0ea6a9075ab1bef496c0db7aef13c02350571e388aea959c5c0b4" }
   ],
   // fp8 first: half the size of bf16, and what fits next to Flux.2 Dev on most machines.
   mistral3_24b: [
-    { file: "mistral_3_small_flux2_fp8.safetensors", fp8: true, url: hf("Comfy-Org/flux2-dev", "split_files/text_encoders/mistral_3_small_flux2_fp8.safetensors"), bytes: 18_034_640_095, sha256: "e3467b7d912a234fb929cdf215dc08efdb011810b44bc21081c4234cc75b370e" },
-    { file: "mistral_3_small_flux2_bf16.safetensors", url: hf("Comfy-Org/flux2-dev", "split_files/text_encoders/mistral_3_small_flux2_bf16.safetensors"), bytes: 35_584_897_447, sha256: "7d79902f60b1aeb3a6de2cfad02f4367b5e300a1387de3d03ac717cfa3df117c" }
+    { file: "mistral_3_small_flux2_fp8.safetensors", fp8: true, url: hf("Comfy-Org/Flux-2-Dev", "split_files/text_encoders/mistral_3_small_flux2_fp8.safetensors"), bytes: 18_034_640_095, sha256: "e3467b7d912a234fb929cdf215dc08efdb011810b44bc21081c4234cc75b370e" },
+    { file: "mistral_3_small_flux2_bf16.safetensors", url: hf("Comfy-Org/Flux-2-Dev", "split_files/text_encoders/mistral_3_small_flux2_bf16.safetensors"), bytes: 35_584_897_447, sha256: "7d79902f60b1aeb3a6de2cfad02f4367b5e300a1387de3d03ac717cfa3df117c" }
   ],
-  llama31_8b: [{ file: "llama_3.1_8b_instruct_fp8_scaled.safetensors", fp8: true, url: hf("Comfy-Org/HiDream-I1_ComfyUI", "split_files/text_encoders/llama_3.1_8b_instruct_fp8_scaled.safetensors"), bytes: 9_081_258_056, sha256: "9f86897bbeb933ef4fd06297740edb8dd962c94efcd92b373a11460c33765ea6" }],
+  llama31_8b: [{ file: "llama_3.1_8b_instruct_fp8_scaled.safetensors", fp8: true, url: hf("Comfy-Org/HiDream", "split_files/text_encoders/llama_3.1_8b_instruct_fp8_scaled.safetensors"), bytes: 9_081_258_056, sha256: "9f86897bbeb933ef4fd06297740edb8dd962c94efcd92b373a11460c33765ea6" }],
   ministral3_3b: [{ file: "ministral-3-3b.safetensors", url: hf("Comfy-Org/ERNIE-Image", "text_encoders/ministral-3-3b.safetensors"), bytes: 7_717_637_511, sha256: "49a750a128863854eac7d85e1a277a7b44bf6ec3646405b84686dfeeca3708ca" }],
-  gemma2_2b: [{ file: "gemma_2_2b_fp16.safetensors", url: hf("Comfy-Org/Lumina_Image_2.0_Repackaged", "split_files/text_encoders/gemma_2_2b_fp16.safetensors"), bytes: 5_232_958_283, sha256: "29761442862f8d064d3f854bb6fabf4379dcff511a7f6ba9405a00bd0f7e2dbd" }],
-  hidream_clip_l: [{ file: "clip_l_hidream.safetensors", url: hf("Comfy-Org/HiDream-I1_ComfyUI", "split_files/text_encoders/clip_l_hidream.safetensors"), bytes: 247_586_528, sha256: "706fdb88e22e18177b207837c02f4b86a652abca0302821f2bfa24ac6aea4f71" }],
-  hidream_clip_g: [{ file: "clip_g_hidream.safetensors", url: hf("Comfy-Org/HiDream-I1_ComfyUI", "split_files/text_encoders/clip_g_hidream.safetensors"), bytes: 1_389_743_104, sha256: "3771e70e36450e5199f30bad61a53faae85a2e02606974bcda0a6a573c0519d5" }]
+  gemma2_2b: [{ file: "gemma_2_2b_fp16.safetensors", url: hf("Comfy-Org/Lumina-Image-2", "split_files/text_encoders/gemma_2_2b_fp16.safetensors"), bytes: 5_232_958_283, sha256: "29761442862f8d064d3f854bb6fabf4379dcff511a7f6ba9405a00bd0f7e2dbd" }],
+  hidream_clip_l: [{ file: "clip_l_hidream.safetensors", url: hf("Comfy-Org/HiDream", "split_files/text_encoders/clip_l_hidream.safetensors"), bytes: 247_586_528, sha256: "706fdb88e22e18177b207837c02f4b86a652abca0302821f2bfa24ac6aea4f71" }],
+  hidream_clip_g: [{ file: "clip_g_hidream.safetensors", url: hf("Comfy-Org/HiDream", "split_files/text_encoders/clip_g_hidream.safetensors"), bytes: 1_389_743_104, sha256: "3771e70e36450e5199f30bad61a53faae85a2e02606974bcda0a6a573c0519d5" }]
 };
 
 // Vision encoders that read a start image for image-to-video models (models/clip_vision).
@@ -110,16 +110,16 @@ export const visionKinds = {
 export const vaeDownloads = {
   sd15: [{ file: "vae-ft-mse-840000-ema-pruned.safetensors", url: hf("stabilityai/sd-vae-ft-mse-original", "vae-ft-mse-840000-ema-pruned.safetensors"), bytes: 334_641_190, sha256: "735e4c3a447a3255760d7f86845f09f937809baa529c17370d83e4c3758f3c75" }],
   sdxl: [{ file: "sdxl_vae.safetensors", url: hf("stabilityai/sdxl-vae", "sdxl_vae.safetensors"), bytes: 334_641_164, sha256: "63aeecb90ff7bc1c115395962d3e803571385b61938377bc7089b36e81e92e2e" }],
-  flux1: [{ file: "ae.safetensors", url: hf("Comfy-Org/Lumina_Image_2.0_Repackaged", "split_files/vae/ae.safetensors"), bytes: 335_304_388, sha256: "afc8e28272cd15db3919bacdb6918ce9c1ed22e96cb12c4d5ed0fba823529e38" }],
+  flux1: [{ file: "ae.safetensors", url: hf("Comfy-Org/Lumina-Image-2", "split_files/vae/ae.safetensors"), bytes: 335_304_388, sha256: "afc8e28272cd15db3919bacdb6918ce9c1ed22e96cb12c4d5ed0fba823529e38" }],
   // SD3.5's VAE only ships inside its checkpoints or Stability's gated repo.
   sd3: [],
   aura: [{ file: "pony-v7-vae.fp16.safetensors", url: hf("purplesmartai/pony-v7-base", "vae/diffusion_pytorch_model.fp16.safetensors"), bytes: 167_335_342, sha256: "bcb60880a46b63dea58e9bc591abe15f8350bde47b405f9c38f4be70c6161e68" }],
-  flux2: [{ file: "flux2-vae.safetensors", url: hf("Comfy-Org/flux2-dev", "split_files/vae/flux2-vae.safetensors"), bytes: 336_213_556, sha256: "d64f3a68e1cc4f9f4e29b6e0da38a0204fe9a49f2d4053f0ec1fa1ca02f9c4b5" }],
-  wan21: [{ file: "wan_2.1_vae.safetensors", url: hf("Comfy-Org/Wan_2.1_ComfyUI_repackaged", "split_files/vae/wan_2.1_vae.safetensors"), bytes: 253_815_318, sha256: "2fc39d31359a4b0a64f55876d8ff7fa8d780956ae2cb13463b0223e15148976b" }],
-  wan22: [{ file: "wan2.2_vae.safetensors", url: hf("Comfy-Org/Wan_2.2_ComfyUI_Repackaged", "split_files/vae/wan2.2_vae.safetensors"), bytes: 1_409_400_960, sha256: "e40321bd36b9709991dae2530eb4ac303dd168276980d3e9bc4b6e2b75fed156" }],
-  qwen_image: [{ file: "qwen_image_vae.safetensors", url: hf("Comfy-Org/Qwen-Image_ComfyUI", "split_files/vae/qwen_image_vae.safetensors"), bytes: 253_806_246, sha256: "a70580f0213e67967ee9c95f05bb400e8fb08307e017a924bf3441223e023d1f" }],
+  flux2: [{ file: "flux2-vae.safetensors", url: hf("Comfy-Org/Flux-2-Dev", "split_files/vae/flux2-vae.safetensors"), bytes: 336_213_556, sha256: "d64f3a68e1cc4f9f4e29b6e0da38a0204fe9a49f2d4053f0ec1fa1ca02f9c4b5" }],
+  wan21: [{ file: "wan_2.1_vae.safetensors", url: hf("Comfy-Org/Wan-2.1", "split_files/vae/wan_2.1_vae.safetensors"), bytes: 253_815_318, sha256: "2fc39d31359a4b0a64f55876d8ff7fa8d780956ae2cb13463b0223e15148976b" }],
+  wan22: [{ file: "wan2.2_vae.safetensors", url: hf("Comfy-Org/Wan-2.2", "split_files/vae/wan2.2_vae.safetensors"), bytes: 1_409_400_960, sha256: "e40321bd36b9709991dae2530eb4ac303dd168276980d3e9bc4b6e2b75fed156" }],
+  qwen_image: [{ file: "qwen_image_vae.safetensors", url: hf("Comfy-Org/Qwen-Image", "split_files/vae/qwen_image_vae.safetensors"), bytes: 253_806_246, sha256: "a70580f0213e67967ee9c95f05bb400e8fb08307e017a924bf3441223e023d1f" }],
   qwen_image_21: [{ file: "qwen_image_2.1_vae_bf16.safetensors", url: hf("Comfy-Org/Qwen-Image-2.1", "vae/qwen_image_2.1_vae_bf16.safetensors"), bytes: 675_509_688, sha256: "bb21f7473051e1ac368515dd3f2e15cd44d7a11748ee8823e1ddca3e4876b7c9" }],
-  hunyuan15: [{ file: "hunyuanvideo15_vae_fp16.safetensors", url: hf("Comfy-Org/HunyuanVideo_1.5_repackaged", "split_files/vae/hunyuanvideo15_vae_fp16.safetensors"), bytes: 2_521_292_758, sha256: "e7c3091949c27e2d55ae6d5df917b99dadfebbf308e5a50d0ade0d16c90297ae" }],
+  hunyuan15: [{ file: "hunyuanvideo15_vae_fp16.safetensors", url: hf("Comfy-Org/Hunyuan-Video-1.5", "split_files/vae/hunyuanvideo15_vae_fp16.safetensors"), bytes: 2_521_292_758, sha256: "e7c3091949c27e2d55ae6d5df917b99dadfebbf308e5a50d0ade0d16c90297ae" }],
   h3_video: [{ file: "minimax_h3_video_vae_int8_convrot.safetensors", url: hf("Comfy-Org/MiniMax-H3", "vae/minimax_h3_video_vae_int8_convrot.safetensors"), bytes: 2_811_065_184, sha256: "52a2c8c73583c86e4f41cdcce3a6ad0ea562987bc0bf3d60a0cef5f5c8e60c0e" }],
   h3_audio: [{ file: "minimax_h3_audio_vae_fp32.safetensors", url: hf("Comfy-Org/MiniMax-H3", "vae/minimax_h3_audio_vae_fp32.safetensors"), bytes: 605_254_808, sha256: "8e505d95dd1561d47abd43d4238fd40d9bb1ae9e147ed0a4cba778d76ae4db48" }],
   mage_flow: [{ file: "mage_flow_vae_bf16.safetensors", url: hf("Comfy-Org/Mage-Flow", "vae/mage_flow_vae_bf16.safetensors"), bytes: 345_053_056, sha256: "34e076dc1e8a15321e1e07be5111d59cf16dd10b804b7c7e20b4de29013427e0" }]
@@ -127,7 +127,7 @@ export const vaeDownloads = {
 
 // Second model files a family runs next to the one you pick (see `pair`).
 // Comfy-Org's fp8_scaled halves are quantized fp8 (see fp8 on encoderDownloads).
-const wan22 = (file, bytes, sha256) => [{ file, ...(file.includes("fp8_scaled") ? { fp8: true } : {}), url: hf("Comfy-Org/Wan_2.2_ComfyUI_Repackaged", `split_files/diffusion_models/${file}`), bytes, sha256 }];
+const wan22 = (file, bytes, sha256) => [{ file, ...(file.includes("fp8_scaled") ? { fp8: true } : {}), url: hf("Comfy-Org/Wan-2.2", `split_files/diffusion_models/${file}`), bytes, sha256 }];
 export const modelDownloads = {
   wan22_t2v_low_fp8: wan22("wan2.2_t2v_low_noise_14B_fp8_scaled.safetensors", 14_293_923_632, "e71b96d7c82e638694c5e7fb98fac4bfb0e4ddc5fbbb4b1df40da8f0f1278a97"),
   wan22_t2v_low_fp16: wan22("wan2.2_t2v_low_noise_14B_fp16.safetensors", 28_577_095_592, "431d1613ffa809ae1f735b661a01788c6d74991f51efd01f45d5aee955ccd224"),
@@ -140,8 +140,8 @@ export const modelDownloads = {
   krea2_turbo_bf16: [{ file: "krea2_turbo_bf16.safetensors", label: "Krea 2 Turbo", url: hf("Comfy-Org/Krea-2", "diffusion_models/krea2_turbo_bf16.safetensors"), bytes: 26_283_332_608, sha256: "78bbf8f4165eda19cea3cb06c78089221932a39e2eed8af9da741f942c47ffb3" }],
   krea2_raw_bf16: [{ file: "krea2_raw_bf16.safetensors", label: "Krea 2 Raw", url: hf("Comfy-Org/Krea-2", "diffusion_models/krea2_raw_bf16.safetensors"), bytes: 26_283_332_608, sha256: "f99bb0ff8e362b77342bc4994e0c50906fe7ef7074864b181b7d48d2fa6d03d7" }],
   flux2_klein_4b_fp8: [{ file: "flux-2-klein-4b-fp8.safetensors", fp8: true, label: "Flux.2 Klein 4B", url: hf("black-forest-labs/FLUX.2-klein-4b-fp8", "flux-2-klein-4b-fp8.safetensors"), bytes: 4_070_624_520, sha256: "97ed34fe0567e436200f2faee3939b88f2b5d99f8af2a4dc16532c4245c0ccb6" }],
-  flux2_klein_4b: [{ file: "flux-2-klein-4b.safetensors", label: "Flux.2 Klein 4B", url: hf("Comfy-Org/vae-text-encorder-for-flux-klein-4b", "split_files/diffusion_models/flux-2-klein-4b.safetensors"), bytes: 7_751_105_712, sha256: "ec3d4e733a771f61c052fb4856c48b336c55eaf2c65487c2a1faeb9bbda7a343" }],
-  flux2_dev_fp8: [{ file: "flux2_dev_fp8mixed.safetensors", fp8: true, label: "Flux.2 Dev", url: hf("Comfy-Org/flux2-dev", "split_files/diffusion_models/flux2_dev_fp8mixed.safetensors"), bytes: 35_455_599_592, sha256: "863a82e4ff950a42a6b0e80bea824828f129eb1a8fbbdbd9e8cb29859127b486" }]
+  flux2_klein_4b: [{ file: "flux-2-klein-4b.safetensors", label: "Flux.2 Klein 4B", url: hf("Comfy-Org/Flux-2-Klein-4B", "split_files/diffusion_models/flux-2-klein-4b.safetensors"), bytes: 7_751_105_712, sha256: "ec3d4e733a771f61c052fb4856c48b336c55eaf2c65487c2a1faeb9bbda7a343" }],
+  flux2_dev_fp8: [{ file: "flux2_dev_fp8mixed.safetensors", fp8: true, label: "Flux.2 Dev", url: hf("Comfy-Org/Flux-2-Dev", "split_files/diffusion_models/flux2_dev_fp8mixed.safetensors"), bytes: 35_455_599_592, sha256: "863a82e4ff950a42a6b0e80bea824828f129eb1a8fbbdbd9e8cb29859127b486" }]
 };
 
 // Whole checkpoints (model, text encoders and VAE in one file), for models/checkpoints.

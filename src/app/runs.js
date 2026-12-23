@@ -1,3 +1,4 @@
+import { locale, msg, t } from '../i18n/core.js';
 // How the gallery groups itself: into moments (stretches of time you spent
 // making things) and, inside each moment, into runs (the takes and variations
 // of one idea). Plain JavaScript so `node --test` can check it without a build
@@ -179,7 +180,14 @@ function daypart(time) {
   return { part, day: dayStart(time) };
 }
 
-const PART_LABEL = { morning: "Morning", afternoon: "Afternoon", evening: "Evening", night: "Night" };
+const PART_LABEL = { morning: msg("Morning"), afternoon: msg("Afternoon"), evening: msg("Evening"), night: msg("Night") };
+// Whole phrases, since languages put the day and its part together differently.
+const TODAY_PART = { morning: msg("This morning"), afternoon: msg("This afternoon"), evening: msg("This evening"), night: msg("Tonight") };
+const YESTERDAY_PART = { morning: msg("Yesterday morning"), afternoon: msg("Yesterday afternoon"), evening: msg("Yesterday evening"), night: msg("Last night") };
+const WEEKDAY_PART = { morning: msg("{weekday} morning"), afternoon: msg("{weekday} afternoon"), evening: msg("{weekday} evening"), night: msg("{weekday} night") };
+
+/** Many languages write weekdays small, but not at the start of a heading. */
+const asHeading = (text) => text.charAt(0).toLocaleUpperCase(locale()) + text.slice(1);
 
 /**
  * A moment's name, the way you'd say it: "This evening", "Last night",
@@ -192,18 +200,18 @@ export function momentTitle(start, end, now = Date.now()) {
   const days = Math.round((today - day) / 86_400_000);
   const allDay = end - start > 8 * 60 * 60 * 1000;
   if (days <= 0) {
-    if (allDay) return { title: "Today", part: "" };
-    return { title: part === "night" ? "Tonight" : `This ${part}`, part: "" };
+    if (allDay) return { title: t("Today"), part: "" };
+    return { title: t(TODAY_PART[part]), part: "" };
   }
-  if (days === 1) return { title: allDay ? "Yesterday" : part === "night" ? "Last night" : `Yesterday ${part}`, part: "" };
+  if (days === 1) return { title: allDay ? t("Yesterday") : t(YESTERDAY_PART[part]), part: "" };
   const date = new Date(day);
   if (days < 7) {
-    const weekday = date.toLocaleDateString(undefined, { weekday: "long" });
-    return { title: allDay ? weekday : `${weekday} ${part}`, part: "" };
+    const weekday = date.toLocaleDateString(locale(), { weekday: "long" });
+    return { title: allDay ? asHeading(weekday) : asHeading(t(WEEKDAY_PART[part], { weekday })), part: "" };
   }
   const sameYear = date.getFullYear() === new Date(now).getFullYear();
-  const title = date.toLocaleDateString(undefined, sameYear ? { weekday: "short", month: "short", day: "numeric" } : { month: "short", day: "numeric", year: "numeric" });
-  return { title, part: allDay ? "" : PART_LABEL[part] };
+  const title = date.toLocaleDateString(locale(), sameYear ? { weekday: "short", month: "short", day: "numeric" } : { month: "short", day: "numeric", year: "numeric" });
+  return { title: asHeading(title), part: allDay ? "" : t(PART_LABEL[part]) };
 }
 
 /* ------------------------------------------------------------- Grouping */
@@ -338,5 +346,5 @@ export function runTitle(run) {
     .trim();
   const clause = prompt.split(/[,.;|\n]/)[0].trim() || prompt;
   const text = clause.length > 64 ? `${clause.slice(0, 61).replace(/\s+\S*$/, "")}…` : clause;
-  return text ? text[0].toUpperCase() + text.slice(1) : "Untitled run";
+  return text ? text[0].toUpperCase() + text.slice(1) : t("Untitled run");
 }

@@ -1,3 +1,4 @@
+import { formatNumber, locale, t, tn } from '../i18n/core.js';
 import type React from 'react';
 import type { AspectPreset, GalleryItem, LoraSelection } from './types';
 
@@ -29,14 +30,14 @@ export function formatElapsed(ms: number) {
   const seconds = Math.max(0, Math.floor(ms / 1000));
   const minutes = Math.floor(seconds / 60);
   const rest = seconds % 60;
-  return minutes ? `${minutes}:${String(rest).padStart(2, "0")}` : `${rest}s`;
+  return minutes ? `${minutes}:${String(rest).padStart(2, "0")}` : t("{n}s", { n: rest });
 }
 
 export function formatGeneratedAt(value?: string) {
   if (!value) return "";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleString([], {
+  return date.toLocaleString(locale(), {
     year: "numeric",
     month: "short",
     day: "numeric",
@@ -58,8 +59,8 @@ export function textLength(text: string) {
 
 export function characterMeta(text: string, limit?: number) {
   const length = textLength(text);
-  if (!limit) return `${length.toLocaleString()} chars`;
-  return `${length.toLocaleString()} / ${limit.toLocaleString()}`;
+  if (!limit) return tn(length, "{n} char", "{n} chars");
+  return `${formatNumber(length)} / ${formatNumber(limit)}`;
 }
 
 /** The counter only earns its space near the limit; an unlimited prompt never shows one. */
@@ -132,7 +133,7 @@ export type GenerationDetailSection = { title: string; rows: Array<[string, stri
 /**
  * The "Generation details" panel, most useful first: what made the picture
  * (model, LoRAs as cards of their own), then how it was sampled, then the
- * size, then file metadata.
+ * size, then file metadata. In the interface language; settingsText is the copy in English.
  */
 export function generationDetailEntries(item: GalleryItem): GenerationDetailSection[] {
   const settings = item.settings || {};
@@ -143,47 +144,49 @@ export function generationDetailEntries(item: GalleryItem): GenerationDetailSect
       if (value === "" || value === undefined || value === null || value === 0 || value === false) return;
       rows.push([label, String(value)]);
     });
-    if (rows.length) sections.push({ title, rows });
+    if (!rows.length) return undefined;
+    const made: GenerationDetailSection = { title, rows };
+    sections.push(made);
+    return made;
   };
   const model = settings.modelName || (String(item.model || "").startsWith("custom:") ? "" : item.model);
-  section("Model", (add) => {
-    add("Model", model ? fileStem(model) : "");
-    add("Workflow", settings.workflow);
+  const modelSection = section(t("Model"), (add) => {
+    add(t("Model"), model ? fileStem(model) : "");
+    add(t("Workflow"), settings.workflow);
   });
   const loras = activeLoras(settings.loras).map((lora) => ({ name: fileStem(lora.name), strength: Number(lora.strength ?? 0.7).toFixed(2) }));
   if (loras.length) {
-    const modelSection = sections.find((item) => item.title === "Model");
     if (modelSection) modelSection.loras = loras;
-    else sections.push({ title: "Model", rows: [], loras });
+    else sections.push({ title: t("Model"), rows: [], loras });
   }
-  section("Sampling", (add) => {
-    add("Steps", settings.steps);
-    add("CFG", settings.cfg);
-    add("Sampler", settings.sampler);
-    add("Scheduler", settings.scheduler);
-    add("Seed", settings.seed);
-    if (item.type === "image" && (item.referenceImage || settings.referenceImageName)) add("Denoise", settings.denoise);
+  section(t("Sampling"), (add) => {
+    add(t("Steps"), settings.steps);
+    add(t("CFG"), settings.cfg);
+    add(t("Sampler"), settings.sampler);
+    add(t("Scheduler"), settings.scheduler);
+    add(t("Seed"), settings.seed);
+    if (item.type === "image" && (item.referenceImage || settings.referenceImageName)) add(t("Denoise"), settings.denoise);
   });
-  section(item.type === "video" ? "Video" : "Image", (add) => {
+  section(item.type === "video" ? t("Video") : t("Image"), (add) => {
     // The size of the picture shown: an upscale's own size when that's the one on screen.
     const upscaled = item.upscaleActive && item.upscale?.status === "done" && item.upscale.width && item.upscale.height ? item.upscale : null;
-    add("Size", upscaled ? `${upscaled.width} × ${upscaled.height}` : `${item.width || "?"} × ${item.height || "?"}`);
-    if (upscaled) add("Drawn at", `${item.width || "?"} × ${item.height || "?"}`);
+    add(t("Size"), upscaled ? `${upscaled.width} × ${upscaled.height}` : `${item.width || "?"} × ${item.height || "?"}`);
+    if (upscaled) add(t("Drawn at"), `${item.width || "?"} × ${item.height || "?"}`);
     if (item.type === "image") {
       const count = Number(settings.count || 0);
-      if (count > 1) add("Images", count);
-      if (item.referenceImage || settings.referenceImageName) add("Reference", settings.referenceImageName || item.referenceImageName || "Selected");
+      if (count > 1) add(t("Images"), formatNumber(count));
+      if (item.referenceImage || settings.referenceImageName) add(t("Reference"), settings.referenceImageName || item.referenceImageName || t("Selected"));
     }
     if (item.type === "video") {
-      add("Frames", settings.frames);
-      add("FPS", settings.fps);
+      add(t("Frames"), settings.frames);
+      add(t("FPS"), settings.fps);
     }
   });
-  section("File", (add) => {
-    add("Output", item.outputName || item.filename);
-    add("Generated", formatGeneratedAt(item.createdAt));
-    add("Time", item.durationMs ? formatElapsed(item.durationMs) : "");
-    add("Type", item.type);
+  section(t("File"), (add) => {
+    add(t("Output"), item.outputName || item.filename);
+    add(t("Generated"), formatGeneratedAt(item.createdAt));
+    add(t("Time"), item.durationMs ? formatElapsed(item.durationMs) : "");
+    add(t("Type"), item.type === "video" ? t("video") : t("image"));
   });
   return sections;
 }

@@ -1,4 +1,5 @@
 import React from 'react';
+import { t } from '../i18n/core.js';
 import { apiJson } from './api';
 
 export type GenerationEstimate = { ms?: number; queueMs?: number };
@@ -57,14 +58,14 @@ export function useGenerationEstimate(input: EstimateInput): GenerationEstimate 
 /** "about 40 s" / "about 3 min", for a sentence. */
 export function formatAbout(ms: number) {
   const seconds = ms / 1000;
-  if (seconds < 10) return 'a few seconds';
-  if (seconds < 60) return `about ${Math.round(seconds / 5) * 5} s`;
+  if (seconds < 10) return t('a few seconds');
+  if (seconds < 60) return t('about {n} s', { n: Math.round(seconds / 5) * 5 });
   const minutes = Math.round(seconds / 60);
-  return minutes < 60 ? `about ${minutes} min` : `about ${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+  return minutes < 60 ? t('about {n} min', { n: minutes }) : t('about {hours} h {minutes} min', { hours: Math.floor(minutes / 60), minutes: minutes % 60 });
 }
 
 /** The estimate as a phrase for the Generate button's tip: "about 40 s", "about 40 s after the queue". */
 export function estimatePhrase(estimate: GenerationEstimate | null) {
   if (!estimate?.ms) return '';
-  return estimate.queueMs && estimate.queueMs > 5000 ? `${formatAbout(estimate.ms)}, after ${formatAbout(estimate.queueMs)} of queue` : formatAbout(estimate.ms);
+  return estimate.queueMs && estimate.queueMs > 5000 ? t('{time}, after {queue} of queue', { time: formatAbout(estimate.ms), queue: formatAbout(estimate.queueMs) }) : formatAbout(estimate.ms);
 }

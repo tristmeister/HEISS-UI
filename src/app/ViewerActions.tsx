@@ -1,3 +1,5 @@
+import { t, tn } from '../i18n/core.js';
+import { useLanguage } from '../i18n/react';
 import React from 'react';
 import { ImagePlus, Layers, Wand2 } from 'lucide-react';
 import { Tip } from './components';
@@ -9,8 +11,8 @@ import type { GalleryItem } from './types';
  * into the composer, gets the full-width button; the smaller ones share a row
  * under it and only show when they apply: no LoRAs, no LoRA button.
  *
- * Short visible labels keep three to a row in the 380px panel; the hidden
- * words give each button its full name ("Use as reference") for a screen reader.
+ * Short visible labels keep three to a row in the 380px panel; each button's
+ * aria-label is its full name ("Use as reference") for a screen reader.
  */
 export function ViewerActions({ item, onUseSettings, onUseLoras, onUseAsReference }: {
   item: GalleryItem;
@@ -19,6 +21,7 @@ export function ViewerActions({ item, onUseSettings, onUseLoras, onUseAsReferenc
   /** Left out when this output can't be a reference (not an image, locked, from another folder). */
   onUseAsReference?: () => void;
 }) {
+  useLanguage();
   // An earlier image shown from another folder carries a prompt at most: Copy prompt above covers it.
   const canUse = !(item.library && !item.prompt);
   const loraCount = item.library ? 0 : normalizeLoras(item.settings?.loras).length;
@@ -27,26 +30,26 @@ export function ViewerActions({ item, onUseSettings, onUseLoras, onUseAsReferenc
   return (
     <div className="viewer-actions">
       {canUse ? (
-        <Tip content="Load its prompt and settings, keeping your seed. You can undo this.">
-          <button type="button" className="btn is-primary viewer-action-main" onClick={onUseSettings}><Wand2 size={15} /> Use these settings</button>
+        <Tip content={t("Load its prompt and settings, keeping your seed. You can undo this.")}>
+          <button type="button" className="btn is-primary viewer-action-main" onClick={onUseSettings}><Wand2 size={15} />{t("Use these settings")}</button>
         </Tip>
       ) : null}
       {hasSecondary ? (
         <div className="viewer-action-row">
           {loraCount > 0 ? (
-            <Tip content={`Load its ${loraCount === 1 ? 'LoRA' : `${loraCount} LoRAs`} into the composer`}>
-              <button type="button" className="btn viewer-action" onClick={onUseLoras}>
+            <Tip content={tn(loraCount, 'Load its LoRA into the composer', 'Load its {n} LoRAs into the composer')}>
+              <button type="button" className="btn viewer-action" aria-label={tn(loraCount, 'Use its LoRA', 'Use its LoRAs')} onClick={onUseLoras}>
                 <Layers size={14} />
-                <span className="viewer-action-label"><span className="sr-only">Use its </span>{loraCount === 1 ? 'LoRA' : 'LoRAs'}</span>
+                <span className="viewer-action-label">{tn(loraCount, 'LoRA', 'LoRAs')}</span>
                 {loraCount > 1 ? <span className="viewer-action-count" aria-hidden="true">{loraCount}</span> : null}
               </button>
             </Tip>
           ) : null}
           {onUseAsReference ? (
-            <Tip content="Use as the reference image for the next run">
-              <button type="button" className="btn viewer-action" onClick={onUseAsReference}>
+            <Tip content={t("Use as the reference image for the next run")}>
+              <button type="button" className="btn viewer-action" aria-label={t("Use as reference")} onClick={onUseAsReference}>
                 <ImagePlus size={14} />
-                <span className="viewer-action-label"><span className="sr-only">Use as </span>Reference</span>
+                <span className="viewer-action-label">{t("Reference")}</span>
               </button>
             </Tip>
           ) : null}

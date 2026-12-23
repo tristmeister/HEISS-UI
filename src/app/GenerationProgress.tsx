@@ -1,3 +1,5 @@
+import { fromServer, t } from '../i18n/core.js';
+import { useLanguage } from '../i18n/react';
 import React from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { cn } from './format';
@@ -19,7 +21,7 @@ const numberVariants = {
 export function progressReading(progress?: Progress | null) {
   if (progress?.phase && !progress.steps) {
     const percent = progress.max > 1 ? Math.min(100, Math.round((progress.value / progress.max) * 100)) : null;
-    return { kind: 'phase' as const, label: progress.phase, percent };
+    return { kind: 'phase' as const, label: progress.reconnecting ? t('Reconnecting…') : fromServer(progress.phase), percent };
   }
   if (progress?.max) return { kind: 'steps' as const, value: progress.value, max: progress.max, ratio: Math.min(1, Math.max(0, progress.value / progress.max)) };
   return { kind: 'queued' as const };
@@ -28,7 +30,7 @@ export function progressReading(progress?: Progress | null) {
 /** One short line for status text: "Step 3/20", "Encoding image 40%", "Queued". */
 export function progressLine(progress?: Progress | null) {
   const reading = progressReading(progress);
-  if (reading.kind === 'steps') return `Step ${reading.value} of ${reading.max}`;
+  if (reading.kind === 'steps') return t('Step {step} of {total}', { step: reading.value, total: reading.max });
   if (reading.kind === 'phase') return reading.percent !== null ? `${reading.label} ${reading.percent}%` : reading.label;
   return '';
 }
@@ -39,14 +41,14 @@ export function progressLine(progress?: Progress | null) {
  * rather than a countdown stuck at zero.
  */
 export function formatLeft(ms: number) {
-  if (ms <= 1500) return 'Almost done';
+  if (ms <= 1500) return t('Almost done');
   const seconds = ms / 1000;
-  if (seconds < 20) return `${Math.ceil(seconds)} s left`;
-  if (seconds < 60) return `About ${Math.max(20, Math.round(seconds / 5) * 5)} s left`;
+  if (seconds < 20) return t('{seconds} s left', { seconds: Math.ceil(seconds) });
+  if (seconds < 60) return t('About {seconds} s left', { seconds: Math.max(20, Math.round(seconds / 5) * 5) });
   const minutes = Math.round(seconds / 60);
-  if (minutes < 60) return `About ${Math.max(1, minutes)} min left`;
+  if (minutes < 60) return t('About {minutes} min left', { minutes: Math.max(1, minutes) });
   const hours = Math.floor(minutes / 60);
-  return `About ${hours} h ${minutes % 60} min left`;
+  return t('About {hours} h {minutes} min left', { hours, minutes: minutes % 60 });
 }
 
 /**
@@ -74,12 +76,14 @@ export function useRunClock(progress?: Progress | null) {
 
 /** "12 s left" for a running item, ticking by itself, or nothing without an estimate. */
 export function RunLeft({ progress }: { progress?: Progress | null }) {
+  useLanguage();
   const { leftMs } = useRunClock(progress);
   return leftMs === null ? null : <>{formatLeft(leftMs)}</>;
 }
 
 /** The overlay on a running generation: what it is doing, how far, and how long is left (or how long it has been). */
 export function GenerationProgress({ item, formatElapsed }: { item: GalleryItem; formatElapsed: (value: number) => string }) {
+  useLanguage();
   const reading = progressReading(item.progress);
   const clock = useRunClock(item.progress);
   // With an estimate the bar follows the whole run, setup and decoding too, instead of steps alone.
@@ -89,11 +93,11 @@ export function GenerationProgress({ item, formatElapsed }: { item: GalleryItem;
   const ratio = timed ? clock.ratio : reading.kind === 'steps' ? reading.ratio : upscaling && reading.kind === 'phase' ? (reading.percent ?? 0) / 100 : 0;
   return (
     <div className={cn('generation-progress', item.progress?.reconnecting && 'is-reconnecting')} style={{ '--progress-ratio': ratio } as React.CSSProperties}>
-      <div className="generate-overlay" title={item.progress?.reconnecting ? 'ComfyUI stopped responding. The image appears when it’s back.' : undefined}>
+      <div className="generate-overlay" title={item.progress?.reconnecting ? t("ComfyUI stopped responding. The image appears when it’s back.") : undefined}>
         <span className="generate-step">
           {reading.kind === 'steps' ? (
             <>
-              <span className="generate-step-label">Step</span>
+              <span className="generate-step-label">{t("Step")}</span>
               <span className="generate-step-count">
                 <AnimatePresence mode="wait">
                   <motion.span key={reading.value} variants={numberVariants} initial="initial" animate="animate" exit="exit">
@@ -109,7 +113,7 @@ export function GenerationProgress({ item, formatElapsed }: { item: GalleryItem;
               {reading.percent !== null ? <span className="generate-step-count">{reading.percent}<i className="is-unit">%</i></span> : null}
             </>
           ) : (
-            <span className="generate-step-label is-queued">Queued</span>
+            <span className="generate-step-label is-queued">{t("Queued")}</span>
           )}
         </span>
         <span className="generate-elapsed">{clock.leftMs !== null ? formatLeft(clock.leftMs) : <ElapsedTime startedAt={item.createdAt} format={formatElapsed} />}</span>

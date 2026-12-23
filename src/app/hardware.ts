@@ -1,4 +1,5 @@
 import React from 'react';
+import { formatNumber, t } from '../i18n/core.js';
 import { apiJson } from './api';
 
 /**
@@ -44,28 +45,29 @@ export function useHardware() {
   return current;
 }
 
-/** Where the studio's own words need it: a Mac's memory is just memory. */
-export function memoryWord(hardware: Hardware | null) {
-  return hardware?.unified ? 'memory' : 'graphics memory';
-}
-
 /** One calm sentence about the machine, or "" when there is nothing sure to say. */
 export function hardwareSentence(hardware: Hardware | null) {
   if (!hardware?.known || !hardware.budgetGB) return '';
-  if (hardware.unified) return `ComfyUI runs on a Mac with ${formatGB(hardware.ramGB)} of memory.`;
-  const name = hardware.name ? `${/^([aeiou]|nvidia)/i.test(hardware.name) ? 'an' : 'a'} ${hardware.name}` : 'a graphics card';
-  return `ComfyUI runs on ${name} with ${formatGB(hardware.vramGB)} of graphics memory.`;
+  if (hardware.unified) return t('ComfyUI runs on a Mac with {size} of memory.', { size: formatGB(hardware.ramGB) });
+  const values = { name: hardware.name, size: formatGB(hardware.vramGB) };
+  if (!hardware.name) return t('ComfyUI runs on a graphics card with {size} of graphics memory.', values);
+  return /^([aeiou]|nvidia)/i.test(hardware.name)
+    ? t('ComfyUI runs on an {name} with {size} of graphics memory.', values)
+    : t('ComfyUI runs on a {name} with {size} of graphics memory.', values);
 }
 
+/** A fixed number of decimals, with the language's decimal mark. */
+const decimals = (value: number, digits: number) => formatNumber(value, { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: false });
+
 export function formatGB(value: number) {
-  return `${Number.isInteger(value) ? value : value.toFixed(value < 10 ? 1 : 0)} GB`;
+  return `${decimals(value, Number.isInteger(value) || value >= 10 ? 0 : 1)} GB`;
 }
 
 /** Decimal, like the setup panel and the file browser: 12.5 GB, 250 MB. */
 export function formatDownload(bytes = 0) {
   if (!bytes) return '';
   const gb = bytes / 1e9;
-  return gb >= 1 ? `${gb.toFixed(gb >= 10 ? 0 : 1)} GB` : `${Math.max(1, Math.round(bytes / 1e6))} MB`;
+  return gb >= 1 ? `${decimals(gb, gb >= 10 ? 0 : 1)} GB` : `${Math.max(1, Math.round(bytes / 1e6))} MB`;
 }
 
 /**

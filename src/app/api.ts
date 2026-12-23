@@ -2,6 +2,7 @@ import type { GalleryItem, Preferences, ReferenceAsset } from './types';
 import { defaultPrefs } from './constants';
 import { fullGenerationText } from './format';
 import { sharesWithoutSettings } from './shareSettings';
+import { msg } from '../i18n/core.js';
 
 export async function copyText(text: string) {
   try {
@@ -91,21 +92,22 @@ export async function apiFetch(url: string, options: RequestInit = {}) {
   return response;
 }
 
+/** Its errors are English, the server's words or these: show them with fromServer(). */
 export async function apiJson<T>(url: string, options?: RequestInit): Promise<T> {
   const sentAt = Date.now();
   // The browser's own wording ("Failed to fetch", "Load failed") means nothing to people.
   const response = await apiFetch(url, options).catch((error) => {
     if (error?.name === "AbortError") throw error;
-    throw new Error("Can’t reach HEISS UI. Make sure it’s running, then try again.");
+    throw new Error(msg("Can’t reach HEISS UI. Make sure it’s running, then try again."));
   });
   noteServerClock(response, sentAt);
   // A server started before an update answers new routes with the app page.
   if (response.ok && (response.headers.get("content-type") || "").includes("text/html")) {
-    throw new Error("Restart HEISS UI to use this.");
+    throw new Error(msg("Restart HEISS UI to use this."));
   }
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const message = typeof data?.error === "string" ? data.error : response.statusText || "Request failed";
+    const message = typeof data?.error === "string" ? data.error : response.statusText || msg("Request failed");
     throw new ApiError(message, response.status, typeof data?.reason === "string" ? data.reason : "");
   }
   return data as T;
@@ -141,10 +143,10 @@ export function uploadReferenceAsset(file: File, onProgress?: (progress: number)
     request.addEventListener("load", () => {
       const data = request.response || {};
       if (request.status >= 200 && request.status < 300 && data.asset) resolve(data.asset as ReferenceAsset);
-      else reject(new Error(typeof data.error === "string" ? data.error : request.statusText || "Upload failed"));
+      else reject(new Error(typeof data.error === "string" ? data.error : request.statusText || msg("Upload failed")));
     });
-    request.addEventListener("error", () => reject(new Error("Upload failed")));
-    request.addEventListener("abort", () => reject(new Error("Upload canceled")));
+    request.addEventListener("error", () => reject(new Error(msg("Upload failed"))));
+    request.addEventListener("abort", () => reject(new Error(msg("Upload canceled"))));
     request.send(form);
   });
 }

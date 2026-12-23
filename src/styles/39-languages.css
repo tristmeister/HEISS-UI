@@ -1,0 +1,22 @@
+/* ---------------------------------------------------------------------------
+   Languages
+
+   Geist covers Latin and Cyrillic. Chinese and Japanese use the system's own
+   face for them, named so each gets its own shapes for the characters they
+   share, whatever the system's language is.
+--------------------------------------------------------------------------- */
+
+:root:lang(zh-CN) {
+  font-family: "Geist Variable", "Geist", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", "Noto Sans CJK SC", system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", "Geist Mono", ui-monospace, Menlo, Consolas, "PingFang SC", "Microsoft YaHei UI", "Noto Sans SC", "Noto Sans CJK SC", monospace;
+}
+
+:root:lang(ja) {
+  font-family: "Geist Variable", "Geist", "Hiragino Sans", "Yu Gothic UI", "Meiryo UI", "Noto Sans JP", "Noto Sans CJK JP", system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", "Geist Mono", ui-monospace, Menlo, Consolas, "Hiragino Sans", "Yu Gothic UI", "Noto Sans JP", "Noto Sans CJK JP", monospace;
+  /* Japanese has no spaces to break at; the browser can break between phrases instead. */
+  word-break: auto-phrase;
+}
+
+/* Tight headings suit Latin letters; full-width characters are drawn to touch. */
+:root:is(:lang(zh-CN), :lang(ja)) :is(h1, h2, h3, h4, h5, strong) { letter-spacing: 0; }

@@ -340,6 +340,8 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+/* A switch's note says what it does, in any language: two lines rather than cut off. */
+.phone-row[role="switch"] small { white-space: normal; text-wrap: pretty; }
 .phone-row small.is-setup { color: var(--ember); }
 .phone-row .phone-row-end { margin-left: auto; }
 .phone-row.is-current { color: #fff; }

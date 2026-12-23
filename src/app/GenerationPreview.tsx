@@ -1,3 +1,5 @@
+import { t } from '../i18n/core.js';
+import { useLanguage } from '../i18n/react';
 import React, { createContext, lazy, Suspense, useContext, useEffect, useRef, useState } from 'react';
 import { useReducedMotion } from 'framer-motion';
 import { Media } from './components';
@@ -28,6 +30,7 @@ export function GenerationMedia({ item, muted = false, fit = 'cover', children }
 }
 
 function GenerationMediaInstance({ item, muted, fit, children }: React.PropsWithChildren<{ item: GalleryItem; muted: boolean; fit: 'cover' | 'contain' }>) {
+  useLanguage();
   const mode = useContext(GenerationPreviewMode);
   const reducedMotion = useReducedMotion();
   const beganPending = useRef(item.status === 'pending');
@@ -55,7 +58,7 @@ function GenerationMediaInstance({ item, muted, fit, children }: React.PropsWith
   return (
     <div className={`generation-surface${pending ? ' is-pending' : ''}${resolving ? ' is-resolving' : ''}`}>
       {item.status === 'done' && item.type === 'image' && source && failedSource !== source ? (
-        <img src={source} alt={muted ? "" : item.prompt ? `Generated from: ${item.prompt.slice(0, 160)}` : "Generated image"} draggable={false} className="generation-result" decoding="async"
+        <img src={source} alt={muted ? "" : item.prompt ? t('Generated from: {prompt}', { prompt: item.prompt.slice(0, 160) }) : t("Generated image")} draggable={false} className="generation-result" decoding="async"
           onLoad={() => setLoadedSource(source)}
           onError={() => {
             if (isThumbnail) { setUseFullImage(true); return; }

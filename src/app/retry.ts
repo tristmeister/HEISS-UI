@@ -1,9 +1,10 @@
 import { normalizeLoras } from './loras';
+import { msg } from '../i18n/core.js';
 import type { GalleryItem } from './types';
 
 export type RetryOptions = { smaller?: boolean; tiledDecode?: boolean };
 
-/** What a retry sends to /api/generate: the failed run's own settings, not the composer's. */
+/** What a retry sends to /api/generate: the failed run's own settings, not the composer's. The label is shown with t(). */
 export type RetryRequest = { kind: 'image' | 'video'; body: Record<string, unknown>; label: string };
 
 /** A side three quarters as long (about half the pixels), on the 16 px grid every family accepts. */
@@ -58,6 +59,6 @@ export function retryRequest(item: GalleryItem, options: RetryOptions = {}): Ret
     privateVault: Boolean(item.privateVault),
     ...(options.tiledDecode ? { tiledDecode: true } : {})
   };
-  const label = options.smaller ? 'Trying again smaller' : options.tiledDecode ? 'Trying again, decoding in tiles' : 'Trying again';
+  const label = options.smaller ? msg('Trying again smaller') : options.tiledDecode ? msg('Trying again, decoding in tiles') : msg('Trying again');
   return { kind, body, label };
 }

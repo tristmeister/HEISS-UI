@@ -1,3 +1,4 @@
+import { t } from '../i18n/core.js';
 import type { LoraSelection, Profile } from './types';
 
 export const maxLoras = 8;
@@ -112,7 +113,7 @@ export function loraGroups(options: string[] = [], profile: Profile | null, quer
   return [...groups.entries()]
     .map(([id, loras]) => ({
       id,
-      label: id === "root" ? "All" : folderLabel(id.slice("folder:".length)),
+      label: id === "root" ? t("All") : folderLabel(id.slice("folder:".length)),
       loras
     }))
     .sort((a, b) => (a.id === "root" ? 1 : b.id === "root" ? -1 : a.label.localeCompare(b.label)));

@@ -7,6 +7,8 @@
  * the dialog shows everything that goes with it.
  */
 
+import { msg } from '../i18n/core.js';
+
 export const boardUrl = 'https://heiss-ui.vercel.app/board/';
 const boardApi = 'https://heiss-ui.vercel.app/api/board/';
 
@@ -39,7 +41,7 @@ export type FeedbackPost = { kind: FeedbackKind; title: string; body: string; se
 export type SentPost = { id: string; url: string };
 
 /**
- * Posts to the board. Sent as text/plain so the browser asks no CORS
+ * Posts to the board. Its errors are English; show them with fromServer(). Sent as text/plain so the browser asks no CORS
  * preflight; the board reads it as JSON either way.
  */
 export async function sendFeedback(post: FeedbackPost, signal?: AbortSignal): Promise<SentPost> {
@@ -48,14 +50,15 @@ export async function sendFeedback(post: FeedbackPost, signal?: AbortSignal): Pr
     response = await fetch(boardApi, {
       method: 'POST',
       credentials: 'omit',
+      // i18n-ignore
       body: JSON.stringify({ action: 'create', source: 'app', type: post.kind, title: post.title, body: post.body, setup: post.setup, name: post.name, appVersion: post.appVersion }),
       signal
     });
   } catch {
-    throw new Error('Can’t reach the board. Check the internet connection, or send it from the website.');
+    throw new Error(msg('Can’t reach the board. Check the internet connection, or send it from the website.'));
   }
   const data = await response.json().catch(() => ({}));
-  if (!response.ok || !data?.card?.id) throw new Error(data?.error || 'The board didn’t take it. Try again, or send it from the website.');
+  if (!response.ok || !data?.card?.id) throw new Error(data?.error || msg('The board didn’t take it. Try again, or send it from the website.'));
   return { id: data.card.id, url: `${boardUrl}#p-${data.card.id}` };
 }
 

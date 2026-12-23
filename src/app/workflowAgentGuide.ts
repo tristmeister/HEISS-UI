@@ -1,33 +1,36 @@
+// i18n-ignore-file: the prompt and the hints are for an AI agent, in English; the labels are msg().
+import { msg } from '../i18n/core.js';
 import type { WorkflowImportPreview } from './types';
 
 /**
  * What HEISS UI can connect in an imported workflow, by the key in its
  * `heissUi.controls` block. The import review and the AI agent prompt both
- * read this, so they never disagree. Keep it in step with applyMappedInputs
+ * read this, so they never disagree. Labels are shown with t(); the hints go to the agent, in English. Keep it in step with applyMappedInputs
  * in server/graphs.js.
  */
 export const workflowControls: Array<{ key: string; label: string; hint: string; editable?: boolean }> = [
-  { key: "prompt", label: "Prompt", hint: "the positive prompt text, e.g. CLIPTextEncode.text", editable: true },
-  { key: "negative", label: "Negative prompt", hint: "the negative prompt text", editable: true },
-  { key: "seed", label: "Seed", hint: "the sampler's seed (or noise_seed)", editable: true },
-  { key: "steps", label: "Steps", hint: "the sampler's steps", editable: true },
+  { key: "prompt", label: msg("Prompt"), hint: "the positive prompt text, e.g. CLIPTextEncode.text", editable: true },
+  { key: "negative", label: msg("Negative prompt"), hint: "the negative prompt text", editable: true },
+  { key: "seed", label: msg("Seed"), hint: "the sampler's seed (or noise_seed)", editable: true },
+  { key: "steps", label: msg("Steps"), hint: "the sampler's steps", editable: true },
   { key: "cfg", label: "CFG", hint: "the sampler's cfg", editable: true },
-  { key: "sampler", label: "Sampler", hint: "the sampler's sampler_name", editable: true },
-  { key: "scheduler", label: "Scheduler", hint: "the sampler's scheduler", editable: true },
-  { key: "denoise", label: "Denoise", hint: "the sampler's denoise, for image-to-image", editable: true },
-  { key: "width", label: "Width", hint: "the empty latent (or video latent) width", editable: true },
-  { key: "height", label: "Height", hint: "the empty latent (or video latent) height", editable: true },
-  { key: "count", label: "Variants", hint: "batch_size, for several images per run (image workflows)", editable: true },
-  { key: "frames", label: "Frames", hint: "the video length in frames", editable: true },
+  { key: "sampler", label: msg("Sampler"), hint: "the sampler's sampler_name", editable: true },
+  { key: "scheduler", label: msg("Scheduler"), hint: "the sampler's scheduler", editable: true },
+  { key: "denoise", label: msg("Denoise"), hint: "the sampler's denoise, for image-to-image", editable: true },
+  { key: "width", label: msg("Width"), hint: "the empty latent (or video latent) width", editable: true },
+  { key: "height", label: msg("Height"), hint: "the empty latent (or video latent) height", editable: true },
+  { key: "count", label: msg("Variants"), hint: "batch_size, for several images per run (image workflows)", editable: true },
+  { key: "frames", label: msg("Frames"), hint: "the video length in frames", editable: true },
   { key: "fps", label: "FPS", hint: "the video frame rate", editable: true },
-  { key: "startImage", label: "Reference image", hint: "a LoadImage.image input for one reference image (mediaInputs is the fuller form)", editable: true },
-  { key: "model", label: "Model file", hint: "the model loader's file name, so the user can switch files" },
-  { key: "textEncoder", label: "Text encoder", hint: "the text encoder loader's file name" },
+  { key: "startImage", label: msg("Reference image"), hint: "a LoadImage.image input for one reference image (mediaInputs is the fuller form)", editable: true },
+  { key: "model", label: msg("Model file"), hint: "the model loader's file name, so the user can switch files" },
+  { key: "textEncoder", label: msg("Text encoder"), hint: "the text encoder loader's file name" },
   { key: "vae", label: "VAE", hint: "the VAE loader's file name" },
-  { key: "clipType", label: "CLIP type", hint: "the CLIP loader's type option" },
-  { key: "weightDtype", label: "Weight type", hint: "the model loader's weight_dtype option" }
+  { key: "clipType", label: msg("CLIP type"), hint: "the CLIP loader's type option" },
+  { key: "weightDtype", label: msg("Weight type"), hint: "the model loader's weight_dtype option" }
 ];
 
+/** English; show it with t(). */
 export const controlLabel = (key: string) => workflowControls.find((item) => item.key === key)?.label || key;
 
 /** The LoRA picker drives exactly these nodes. */

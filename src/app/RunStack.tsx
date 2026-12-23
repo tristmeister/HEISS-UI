@@ -1,3 +1,5 @@
+import { locale, t, tn } from '../i18n/core.js';
+import { useLanguage } from '../i18n/react';
 import React, { useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { ChevronsDownUp, Ungroup } from 'lucide-react';
@@ -30,7 +32,7 @@ export function Still({ item, onLoad }: { item: GalleryItem; onLoad?: () => void
   );
 }
 
-const timeFormat = () => new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
+const timeFormat = () => new Intl.DateTimeFormat(locale(), { hour: "numeric", minute: "2-digit" });
 
 /** "7:42 – 11:10 PM", or one time when it all happened at once. */
 export function timeSpan(start: number, end: number) {
@@ -42,17 +44,18 @@ export function timeSpan(start: number, end: number) {
 function countLabel(items: GalleryItem[]) {
   const done = items.filter((item) => item.status === "done");
   const videos = done.filter((item) => item.type === "video").length;
-  const noun = videos === done.length ? (done.length === 1 ? "video" : "videos") : videos ? "outputs" : done.length === 1 ? "image" : "images";
-  return `${done.length} ${noun}`;
+  if (videos === done.length) return tn(videos, "{n} video", "{n} videos");
+  return videos ? tn(done.length, "{n} output", "{n} outputs") : tn(done.length, "{n} image", "{n} images");
 }
 
 /** What a run is, in a word: takes of one prompt, or variations of it. */
 export function runKind(run: Run) {
-  return run.variations > 1 ? `${run.count} variations` : `${run.count} takes`;
+  return run.variations > 1 ? tn(run.count, "{n} variation", "{n} variations") : tn(run.count, "{n} take", "{n} takes");
 }
 
 /** A moment's heading: its name, and when and how much, quietly beside it. */
 export function MomentHeading({ moment }: { moment: Moment }) {
+  useLanguage();
   return (
     <header className="moment-heading">
       <h2>{moment.title}</h2>
@@ -97,6 +100,7 @@ function RunStackComponent(props: RunStackProps) {
  * fifth crossfades through it; a click opens it.
  */
 function BurstStack({ run, width, height, arriving = false, onOpen, titleFromPrompt }: RunStackProps) {
+  useLanguage();
   const reducedMotion = useReducedMotion();
   const done = run.items.filter((item) => item.status === "done").slice(0, SKIM_MAX);
   const [skim, setSkim] = useState<number | null>(null);
@@ -111,7 +115,7 @@ function BurstStack({ run, width, height, arriving = false, onOpen, titleFromPro
       animate={{ scale: 1, opacity: 1 }}
       transition={{ type: "spring", stiffness: 420, damping: 30 }}
     >
-      <button type="button" className="run-stack run-burst" aria-label={`${title}. ${runKind(run)}. Open the stack`} onClick={onOpen}>
+      <button type="button" className="run-stack run-burst" aria-label={t("{title}. {kind}. Open the stack", { title, kind: runKind(run) })} onClick={onOpen}>
         <span className="run-burst-edge is-2" aria-hidden="true" />
         <span className="run-burst-edge is-1" aria-hidden="true" />
         <span className="run-stack-cover run-burst-cover" style={{ top: 0, bottom: BURST_EDGE }}>
@@ -165,6 +169,7 @@ function SkimStrip({ count, at, onSkim }: { count: number; at: number | null; on
  * Skimming the bottom fifth turns the flow; a click opens the run.
  */
 function FlowStack({ run, width, height, arriving = false, onOpen, titleFromPrompt }: RunStackProps) {
+  useLanguage();
   const reducedMotion = useReducedMotion();
   const done = run.items.filter((item) => item.status === "done").slice(0, SKIM_MAX);
   const [skim, setSkim] = useState<number | null>(null);
@@ -206,7 +211,7 @@ function FlowStack({ run, width, height, arriving = false, onOpen, titleFromProm
       animate={{ scale: 1, opacity: 1 }}
       transition={{ type: "spring", stiffness: 420, damping: 30 }}
     >
-      <button type="button" className="run-stack run-flow" aria-label={`${title}. ${runKind(run)}. Open the stack`} onClick={onOpen}>
+      <button type="button" className="run-stack run-flow" aria-label={t("{title}. {kind}. Open the stack", { title, kind: runKind(run) })} onClick={onOpen}>
         {frontReady ? <span className="run-flow-ambient" aria-hidden="true"><Still item={run.cover} /></span> : null}
         <span className="run-flow-stage" style={{ "--face-w": `${faceW}px`, "--face-h": `${faceH}px`, "--face-x": `${Math.round((width - faceW) / 2)}px`, "--face-y": `${Math.round((height - faceH) / 2)}px` } as React.CSSProperties}>
           {leaves.map(({ item, offset }) => {
@@ -262,9 +267,10 @@ export function RunShelf({ run, y, width, height, folding, arriving, onClose, on
   onClose: () => void;
   onUnstack?: () => void;
 }) {
+  useLanguage();
   const reducedMotion = useReducedMotion();
   const title = runTitle(run);
-  const meta = [run.live ? "Generating" : runKind(run), run.model ? modelName(run.model) : "", timeSpan(run.start, run.end)].filter(Boolean);
+  const meta = [run.live ? t("Generating") : runKind(run), run.model ? modelName(run.model) : "", timeSpan(run.start, run.end)].filter(Boolean);
   return (
     <motion.div
       className={cn("run-shelf", run.live && "is-live")}
@@ -278,15 +284,15 @@ export function RunShelf({ run, y, width, height, folding, arriving, onClose, on
         <strong>{title}</strong>
         <small>{meta.map((part, index) => <React.Fragment key={part}>{index ? <i aria-hidden="true">·</i> : null}{part}</React.Fragment>)}</small>
         <span className="run-shelf-actions">
-          <button type="button" className="run-shelf-action" aria-label={`Stack ${title}`} onClick={onClose}>
+          <button type="button" className="run-shelf-action" aria-label={t("Stack {title}##verb", { title })} onClick={onClose}>
             <ChevronsDownUp size={13} strokeWidth={2.2} />
-            <span>Stack</span>
+            <span>{t("Stack##verb")}</span>
           </button>
           {onUnstack ? (
-            <Tip content="Keep these as separate images">
-              <button type="button" className="run-shelf-action" aria-label={`Unstack ${title}`} onClick={onUnstack}>
+            <Tip content={t("Keep these as separate images")}>
+              <button type="button" className="run-shelf-action" aria-label={t("Unstack {title}", { title })} onClick={onUnstack}>
                 <Ungroup size={13} strokeWidth={2} />
-                <span>Unstack</span>
+                <span>{t("Unstack")}</span>
               </button>
             </Tip>
           ) : null}
@@ -309,6 +315,7 @@ export function modelName(model: string) {
  * the gallery.
  */
 export function RunCard({ run, onOpen }: { run: Run; onOpen: () => void }) {
+  useLanguage();
   const reducedMotion = useReducedMotion();
   const done = run.items.filter((item) => item.status === "done").slice(0, 5);
   const fan = done.slice().reverse();
@@ -316,7 +323,7 @@ export function RunCard({ run, onOpen }: { run: Run; onOpen: () => void }) {
   const ratio = Number(run.cover.width || 1) / Math.max(1, Number(run.cover.height || 1));
   return (
     <div className="run-card" style={{ "--card-ratio": ratio } as React.CSSProperties}>
-      <button type="button" className="run-card-fan" aria-label={`Open ${runTitle(run)} in the gallery`} onClick={onOpen}>
+      <button type="button" className="run-card-fan" aria-label={t("Open {title} in the gallery", { title: runTitle(run) })} onClick={onOpen}>
         {fan.map((item, index) => {
           const offset = index - middle;
           const front = index === fan.length - 1;
@@ -338,7 +345,7 @@ export function RunCard({ run, onOpen }: { run: Run; onOpen: () => void }) {
         <small>{runKind(run)}{run.model ? <><i aria-hidden="true">·</i>{modelName(run.model)}</> : null}</small>
         <strong>{runTitle(run)}</strong>
         <button type="button" className="run-card-open" onClick={onOpen}>
-          <span>Open in gallery</span>
+          <span>{t("Open in gallery")}</span>
         </button>
       </div>
     </div>

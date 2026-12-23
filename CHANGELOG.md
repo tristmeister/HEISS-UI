@@ -11,6 +11,24 @@ version opens with a `> ` summary line, which the update pill shows.
 
 ## [Unreleased]
 
+> HEISS UI now speaks seven languages
+
+### Added
+- HEISS UI speaks German, Spanish, Brazilian Portuguese, Russian, Simplified
+  Chinese and Japanese. It follows your browser's language; **Settings ›
+  General › Language** picks another, and each device keeps its own. On a phone
+  it's under More. Prompts, model names and workflows stay as they are. Thanks
+  to @CaptainFlint21 for the Russian version that started this.
+
+### Changed
+- Model downloads come straight from the current Hugging Face addresses, after
+  several repositories there were renamed. Same files, same checksums.
+- Newer versions of the packages HEISS UI is built on.
+
+### Fixed
+- The crash screen no longer blames page translation when the page is simply in
+  another language.
+
 ## [0.18.2] - 2026-11-18
 
 > Faster results and a few fixes

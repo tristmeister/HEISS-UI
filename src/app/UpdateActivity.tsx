@@ -1,3 +1,5 @@
+import { fromServer, t, tn } from '../i18n/core.js';
+import { useLanguage } from '../i18n/react';
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatedNumber } from './AnimatedNumber';
 import { ARROW } from './UpscaleHero';
@@ -60,6 +62,7 @@ export function useUpdateActivity({ status, thisComputer, restarting, justUpdate
   onLater: (version: string) => void;
   onDoneUpdated: () => void;
 }): Activity | null {
+  useLanguage();
   // "Restart" while something renders: wait for it, then restart.
   const [armed, setArmed] = useState(false);
   const [putAway, setPutAway] = useState('');
@@ -89,7 +92,6 @@ export function useUpdateActivity({ status, thisComputer, restarting, justUpdate
   const received = download?.receivedBytes || 0;
   const total = download?.totalBytes || status?.size || 0;
   const progress = total ? Math.min(1, received / total) : 0;
-  const generations = `${running} generation${running === 1 ? '' : 's'}`;
 
   const base = { id: 'update', phase: mode, state: 'live' as Activity['state'] };
   const glyph = mode === 'available' || mode === 'updated'
@@ -105,54 +107,54 @@ export function useUpdateActivity({ status, thisComputer, restarting, justUpdate
         ...base,
         glyph,
         wide: true,
-        title: `HEISS UI ${latest} is here`,
+        title: t("HEISS UI {version} is here", { version: latest }),
         meta: status?.highlight
-          ? <>{status.highlight}{status.more ? <span className="uup-more"> · {status.more} more</span> : null}</>
-          : status?.size ? `${formatBytes(status.size)}, downloads in the background` : 'Downloads in the background',
+          ? <>{status.highlight}{status.more ? <span className="uup-more"> · {tn(status.more, "{n} more", "{n} more")}</span> : null}</>
+          : status?.size ? t('{size}, downloads in the background', { size: formatBytes(status.size) }) : t('Downloads in the background'),
         metaTitle: status?.highlight,
         metaLines: 2,
-        action: { label: 'Update', run: onUpdate },
-        dismiss: { label: 'Later', title: 'Later', run: () => onLater(latest) }
+        action: { label: t("Update"), run: onUpdate },
+        dismiss: { label: t("Later"), title: t("Later"), run: () => onLater(latest) }
       };
     case 'downloading':
       return {
         ...base,
         glyph,
-        title: `Updating to ${latest}`,
+        title: t("Updating to {version}", { version: latest }),
         figure: total ? <><AnimatedNumber value={Math.floor(progress * 100)} />%</> : undefined,
         progress,
-        meta: total ? `${formatBytes(received)} of ${formatBytes(total)}` : 'Starting the download'
+        meta: total ? t('{received} of {total}', { received: formatBytes(received), total: formatBytes(total) }) : t('Starting the download')
       };
     case 'verifying':
-      return { ...base, glyph, title: `Getting ${latest} ready`, meta: 'Checking the download' };
+      return { ...base, glyph, title: t("Getting {version} ready", { version: latest }), meta: t("Checking the download") };
     case 'ready':
       return {
         ...base,
         glyph,
-        title: `HEISS UI ${latest} is ready`,
-        meta: running ? `Restarting stops ${generations}` : 'Takes a few seconds',
-        action: running ? { label: 'When done', run: () => setArmed(true) } : { label: 'Restart', run: onRestart },
-        dismiss: { label: 'Dismiss', run: () => setPutAway(`ready:${latest}`) }
+        title: t("HEISS UI {version} is ready", { version: latest }),
+        meta: running ? tn(running, 'Restarting stops {n} generation', 'Restarting stops {n} generations') : t('Takes a few seconds'),
+        action: running ? { label: t("When done"), run: () => setArmed(true) } : { label: t("Restart"), run: onRestart },
+        dismiss: { label: t("Dismiss"), run: () => setPutAway(`ready:${latest}`) }
       };
     case 'waiting':
       return {
         ...base,
         glyph,
-        title: 'Restarting when done',
-        meta: `After ${generations} finish${running === 1 ? 'es' : ''}`,
-        action: { label: 'Now', run: onRestart },
-        dismiss: { label: 'Don’t restart', run: () => setArmed(false) }
+        title: t("Restarting when done"),
+        meta: tn(running, 'After {n} generation finishes', 'After {n} generations finish'),
+        action: { label: t("Now"), run: onRestart },
+        dismiss: { label: t("Don’t restart"), run: () => setArmed(false) }
       };
     case 'restarting':
-      return { ...base, glyph, title: 'Restarting', meta: 'Back in a few seconds' };
+      return { ...base, glyph, title: t("Restarting"), meta: t("Back in a few seconds") };
     case 'updated':
       return {
         ...base,
         state: 'done',
         glyph,
-        title: `You’re on HEISS UI ${justUpdated}`,
-        meta: <a className="uup-link" href={releaseNotesUrl(justUpdated)} target="_blank" rel="noreferrer">See what’s new</a>,
-        dismiss: { label: 'Dismiss', run: onDoneUpdated },
+        title: t("You’re on HEISS UI {version}", { version: justUpdated }),
+        meta: <a className="uup-link" href={releaseNotesUrl(justUpdated)} target="_blank" rel="noreferrer">{t("See what’s new")}</a>,
+        dismiss: { label: t("Dismiss"), run: onDoneUpdated },
         expire: { after: UPDATED_HOLD_MS, run: onDoneUpdated }
       };
     case 'error':
@@ -160,11 +162,11 @@ export function useUpdateActivity({ status, thisComputer, restarting, justUpdate
         ...base,
         state: 'error',
         glyph,
-        title: 'The update stopped',
-        meta: download?.error || 'The download didn’t finish',
-        metaTitle: download?.error,
-        action: { label: 'Try again', run: onUpdate },
-        dismiss: { label: 'Dismiss', run: () => setPutAway(errorKey) }
+        title: t("The update stopped"),
+        meta: fromServer(download?.error) || t('The download didn’t finish'),
+        metaTitle: fromServer(download?.error),
+        action: { label: t("Try again"), run: onUpdate },
+        dismiss: { label: t("Dismiss"), run: () => setPutAway(errorKey) }
       };
   }
 }

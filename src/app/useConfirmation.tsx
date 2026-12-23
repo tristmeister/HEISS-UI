@@ -1,3 +1,5 @@
+import { t } from '../i18n/core.js';
+import { useLanguage } from '../i18n/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertCircle, Pencil, Trash2 } from 'lucide-react';
 import { Modal } from './Modal';
@@ -10,6 +12,7 @@ export type PromptText = (options: PromptOptions) => Promise<string | null>;
 
 /** Confirm and prompt dialogs as promises, rendered through the shared Modal. */
 export function useConfirmation(enabled: boolean) {
+  useLanguage();
   const [pending, setPending] = useState<ConfirmationOptions | null>(null);
   const [prompt, setPrompt] = useState<PromptOptions | null>(null);
   const [draft, setDraft] = useState('');
@@ -81,7 +84,7 @@ export function useConfirmation(enabled: boolean) {
         initialFocus={cancelRef}
         footer={
           <>
-            <button ref={cancelRef} className="btn" onClick={() => settle(false)}>Cancel</button>
+            <button ref={cancelRef} className="btn" onClick={() => settle(false)}>{t("Cancel")}</button>
             <button className={pending?.destructive ? 'btn is-danger' : 'btn is-primary'} onClick={() => settle(true)}>{pending?.action}</button>
           </>
         }
@@ -98,8 +101,8 @@ export function useConfirmation(enabled: boolean) {
         initialFocus={inputRef}
         footer={
           <>
-            <button className="btn" onClick={() => settlePrompt(null)}>Cancel</button>
-            <button className="btn is-primary" disabled={!draft.trim()} onClick={submitPrompt}>{prompt?.action || 'Save'}</button>
+            <button className="btn" onClick={() => settlePrompt(null)}>{t("Cancel")}</button>
+            <button className="btn is-primary" disabled={!draft.trim()} onClick={submitPrompt}>{prompt?.action || t("Save")}</button>
           </>
         }
       >

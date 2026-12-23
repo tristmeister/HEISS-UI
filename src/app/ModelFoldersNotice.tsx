@@ -1,3 +1,5 @@
+import { t, tn } from '../i18n/core.js';
+import { useLanguage } from '../i18n/react';
 import React from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { X } from 'lucide-react';
@@ -28,10 +30,10 @@ function FolderGlyph() {
  * not read. One tap opens the setup; the × hides it until what it found changes.
  */
 export function ModelFoldersNotice({ folders: state }: { folders: ModelFolders }) {
+  useLanguage();
   const reduced = useReducedMotion();
   const folders = state.report?.folders || [];
   const count = folders.reduce((sum, folder) => sum + folder.count, 0);
-  const where = folders.length === 1 ? folders[0].name : `${folders.length} folders`;
   return (
     <AnimatePresence initial={false}>
       {state.noticeVisible ? (
@@ -46,12 +48,12 @@ export function ModelFoldersNotice({ folders: state }: { folders: ModelFolders }
             <button type="button" className="mf-notice-main" onClick={state.openDialog}>
               <FolderGlyph />
               <span className="mf-notice-text">
-                <strong>{count === 1 ? '1 model' : `${count} models`} found</strong>
-                <span>In {where}, which ComfyUI doesn’t read.</span>
+                <strong>{tn(count, "{n} model found", "{n} models found")}</strong>
+                <span>{folders.length === 1 ? t("In {folder}, which ComfyUI doesn’t read.", { folder: folders[0].name }) : tn(folders.length, "In {n} folder, which ComfyUI doesn’t read.", "In {n} folders, which ComfyUI doesn’t read.")}</span>
               </span>
-              <span className="mf-notice-cta">Add</span>
+              <span className="mf-notice-cta">{t("Add")}</span>
             </button>
-            <button type="button" className="mf-notice-close" aria-label="Dismiss" onClick={state.dismissNotice}><X size={12} /></button>
+            <button type="button" className="mf-notice-close" aria-label={t("Dismiss")} onClick={state.dismissNotice}><X size={12} /></button>
           </div>
         </motion.div>
       ) : null}

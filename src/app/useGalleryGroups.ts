@@ -1,4 +1,5 @@
 import { useMemo, useRef } from 'react';
+import { useLanguage } from '../i18n/react';
 import { groupGallery, type GalleryGroups, type Moment, type Run } from './runs';
 import type { GalleryItem } from './types';
 
@@ -15,9 +16,10 @@ const sameItems = (a: GalleryItem[], b: GalleryItem[]) => a.length === b.length 
  */
 export function useGalleryGroups(items: GalleryItem[], { runs }: { runs: boolean }): GalleryGroups {
   const shape = useMemo(() => items.map((item) => `${item.id}${item.status[0]}${item.prompt ? item.prompt.length : 0}`).join(","), [items]);
-  // Names like "This evening" move on with the clock.
+  // Names like "This evening" move on with the clock, and with the language.
+  const language = useLanguage();
   const hour = Math.floor(Date.now() / 3_600_000);
-  const structure = useMemo(() => groupGallery(items, { runs }), [shape, runs, hour]); // eslint-disable-line react-hooks/exhaustive-deps
+  const structure = useMemo(() => groupGallery(items, { runs }), [shape, runs, hour, language]); // eslint-disable-line react-hooks/exhaustive-deps
   const previous = useRef<{ structure: GalleryGroups; value: GalleryGroups; runs: Map<string, Run>; moments: Map<string, Moment> } | null>(null);
   return useMemo(() => {
     const byId = new Map(items.map((item) => [item.id, item]));

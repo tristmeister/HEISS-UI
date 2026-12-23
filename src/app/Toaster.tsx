@@ -1,3 +1,5 @@
+import { formatNumber, fromServer, t, tn } from '../i18n/core.js';
+import { useLanguage } from '../i18n/react';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useAnimate, useReducedMotion } from 'framer-motion';
@@ -80,10 +82,12 @@ function numberAt(text: string, number: string) {
 }
 
 function ToastTitle({ toast }: { toast: ToastRecord }) {
+  useLanguage();
   const reduced = useReducedMotion();
   const counted = toast.count > 1 && toast.plural;
-  const text = counted ? toast.plural!(toast.count) : toast.title;
-  const digits = String(toast.count);
+  // Most toasts come translated; a server message that wasn't still finds its words here.
+  const text = fromServer(counted ? toast.plural!(toast.count) : toast.title);
+  const digits = formatNumber(toast.count);
   const at = counted ? numberAt(text, digits) : -1;
   const before = at >= 0 ? text.slice(0, at) : text;
   const after = at >= 0 ? text.slice(at + digits.length) : '';
@@ -98,11 +102,11 @@ function ToastTitle({ toast }: { toast: ToastRecord }) {
         transition={{ type: 'spring', duration: 0.34, bounce: 0 }}
       >
         {before}
-        {at >= 0 ? <AnimatedNumber value={toast.count} className="toast-number" /> : null}
+        {at >= 0 ? <AnimatedNumber value={digits} className="toast-number" /> : null}
         {after}
       </motion.span>
       {!toast.plural && toast.count > 1 ? (
-        <span className="toast-count" aria-label={`${toast.count} times`}>
+        <span className="toast-count" aria-label={tn(toast.count, "{n} time", "{n} times")}>
           ×<AnimatedNumber value={toast.count} />
         </span>
       ) : null}
@@ -114,6 +118,7 @@ function ToastTitle({ toast }: { toast: ToastRecord }) {
 
 /** `offset`: how far below the top edge the stack starts, so it clears the pills. */
 export function Toaster({ offset = 0 }: { offset?: number }) {
+  useLanguage();
   const toasts = useSyncExternalStore(subscribeToasts, toastSnapshot, toastSnapshot);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -169,7 +174,7 @@ export function Toaster({ offset = 0 }: { offset?: number }) {
     : frontHeight + PEEK * (visibleCount - 1);
 
   return createPortal(
-    <section className="toasts" data-toaster="" aria-label="Notifications" style={{ '--toasts-offset': `${offset}px` } as React.CSSProperties}>
+    <section className="toasts" data-toaster="" aria-label={t("Notifications")} style={{ '--toasts-offset': `${offset}px` } as React.CSSProperties}>
       <ol
         ref={listRef}
         className={cn('toasts-list', expanded && 'is-expanded')}
@@ -213,6 +218,7 @@ function ToastItem({ toast, index, expanded, paused, y, height, onHeight }: {
   height?: number;
   onHeight: (id: string, height: number) => void;
 }) {
+  useLanguage();
   const reduced = useReducedMotion();
   const bodyRef = useRef<HTMLDivElement>(null);
   const [bumpScope, animate] = useAnimate<HTMLDivElement>();
@@ -290,12 +296,12 @@ function ToastItem({ toast, index, expanded, paused, y, height, onHeight }: {
               )}
               <span className="toast-text">
                 <ToastTitle toast={toast} />
-                {toast.description ? <small>{toast.description}</small> : null}
+                {toast.description ? <small>{typeof toast.description === 'string' ? fromServer(toast.description) : toast.description}</small> : null}
               </span>
               {toast.actionLabel ? (
                 <button type="button" className="island-action" onClick={() => runToastAction(toast.id)}>{toast.actionLabel}</button>
               ) : null}
-              <button type="button" className="island-close toast-close" onClick={() => dismissToast(toast.id)} aria-label="Dismiss"><X size={13} /></button>
+              <button type="button" className="island-close toast-close" onClick={() => dismissToast(toast.id)} aria-label={t("Dismiss")}><X size={13} /></button>
             </div>
           </motion.div>
         </div>

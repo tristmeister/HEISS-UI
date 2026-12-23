@@ -1,3 +1,4 @@
+import { fromServer, msg, t, tn } from '../i18n/core.js';
 import { useEffect, useRef } from 'react';
 import { toast } from './toast';
 import { apiFetch, apiJson, serverClockOffset } from './api';
@@ -90,28 +91,28 @@ export function useGenerationActions(view: any) {
   async function runGeneration(retry?: RetryRequest) {
     if (generatePostingRef.current) return;
     if (comfyRestarting) {
-      showToast("ComfyUI is restarting. Try again in a few seconds.", "warning");
+      showToast(t("ComfyUI is restarting. Try again in a few seconds."), "warning");
       return;
     }
     if (comfyOffline) {
-      showToast("ComfyUI is offline, so nothing was sent. Start it, then try again.", "error", retryComfyStatus ? { action: { label: "Check again", onClick: retryComfyStatus } } : undefined);
+      showToast(t("ComfyUI is offline, so nothing was sent. Start it, then try again."), "error", retryComfyStatus ? { action: { label: t("Check again"), onClick: retryComfyStatus } } : undefined);
       return;
     }
     if (!retry && !prompt.trim()) {
-      showToast("Enter a prompt to generate", "error");
+      showToast(t("Enter a prompt to generate"), "error");
       return;
     }
     if (!retry && !currentProfile) {
-      showToast(generateDisabledReason || "Choose a model first", "error", openModelSetup ? { action: { label: "Models", onClick: openModelSetup } } : undefined);
+      showToast(generateDisabledReason || t("Choose a model first"), "error", openModelSetup ? { action: { label: t("Models"), onClick: openModelSetup } } : undefined);
       return;
     }
     if (!retry && missingRequiredReference) {
-      showToast("Add the required reference image", "error");
+      showToast(t("Add the required reference image"), "error");
       return;
     }
     if (!retry && generateDisabled) {
       // Straight to the setup panel for this model, instead of a hint to go find it.
-      showToast(`${currentProfile.displayName || currentProfile.label} isn’t ready yet. ${generateDisabledReason || "It needs files first"}.`, "error");
+      showToast(t("{model} isn’t ready yet. {reason}.", { model: currentProfile.displayName || currentProfile.label, reason: generateDisabledReason || t("It needs files first") }), "error");
       openModelSetup?.();
       return;
     }
@@ -126,12 +127,12 @@ export function useGenerationActions(view: any) {
       const separate = !retry && runMode === "image" && prefs.variationQueueMode === "separate";
       const imageRuns = separate ? effectiveCount : 1;
       const requestCount = separate ? 1 : effectiveCount;
-      const startMessage = retry ? retry.label
+      const startMessage = retry ? t(retry.label)
         : runMode === "image"
         ? separate && effectiveCount > 1
-          ? `Started ${effectiveCount} separate generations`
-          : `Started ${effectiveCount} image${effectiveCount === 1 ? "" : "s"}`
-        : "Started video";
+          ? tn(effectiveCount, "Started {n} separate generation", "Started {n} separate generations")
+          : tn(effectiveCount, "Started {n} image", "Started {n} images")
+        : t("Started video");
       setStatus(startMessage);
 
       // A reference frames the output only when it is the image being edited (a painted mask always is).
@@ -198,12 +199,12 @@ export function useGenerationActions(view: any) {
           body: JSON.stringify({ ...requestBody, seed: runSeed, clientJobId, count: requestCount, startImage: !retry && canUseStartImage && !startImageId ? startImage : "" })
         });
         queuedJobs.push(jobId);
-        if (notice) showToast(notice, "error");
+        if (notice) showToast(fromServer(notice), "error");
         firstItemOf.set(jobId, items?.[0] || optimisticItems[0]);
         if (wentHidden && !toHidden) {
           // Made from a Hidden image, so it stays hidden: the tile leaves this gallery and says where it went.
           galleryRemove([clientJobId, jobId]);
-          if (index === 0) showToast("Made from a Hidden image, so it’s saved in Hidden", "default");
+          if (index === 0) showToast(t("Made from a Hidden image, so it’s saved in Hidden"), "default");
           continue;
         }
         if (items?.length) {
@@ -226,25 +227,26 @@ export function useGenerationActions(view: any) {
           } catch {
             misses += 1;
             if (misses < 12) continue;
-            galleryPatch((item: GalleryItem) => item.jobId === jobId && item.status === "pending" ? { ...item, status: "error", optimistic: false, filename: "Lost the connection to HEISS UI. The image may still finish. Reload to check." } : item);
+            galleryPatch((item: GalleryItem) => item.jobId === jobId && item.status === "pending" ? { ...item, status: "error", optimistic: false, filename: msg("Lost the connection to HEISS UI. The image may still finish. Reload to check.") } : item);
             return null;
           }
           if (job.status === "missing") {
-            galleryPatch((item: GalleryItem) => item.jobId === jobId ? { ...item, status: "error", optimistic: false, filename: "Generation interrupted" } : item);
+            galleryPatch((item: GalleryItem) => item.jobId === jobId ? { ...item, status: "error", optimistic: false, filename: msg("Generation interrupted") } : item);
             return job;
           }
           if (job.status === "error") {
-            const message = job.error || "Generation failed";
+            // English on the item, as the server keeps it; the tile and the toast show it translated.
+            const message = job.error || msg("Generation failed");
             galleryPatch((item: GalleryItem) => item.jobId === jobId ? { ...item, status: "error", optimistic: false, filename: message } : item);
             const failed = firstItemOf.get(jobId);
-            showToast(message, "error", failed ? { action: { label: "See why", onClick: () => setActive({ ...failed, status: "error", optimistic: false, filename: message }) } } : undefined);
-            setStatus(message);
+            showToast(fromServer(message), "error", failed ? { action: { label: t("See why"), onClick: () => setActive({ ...failed, status: "error", optimistic: false, filename: message }) } } : undefined);
+            setStatus(fromServer(message));
             return job;
           }
           if (job.status === "done") {
             announceFinished();
             // Stopped or failed while upscaling: the pictures were kept at their generated size.
-            if (job.kept) showToast(job.kept, "default");
+            if (job.kept) showToast(fromServer(job.kept), "default");
             return job;
           }
           if (job.status === "canceled") return job;
@@ -263,11 +265,12 @@ export function useGenerationActions(view: any) {
             });
           }
           if (job.progress?.steps !== false && job.progress?.max) {
-            setStatus(`Rendering ${job.progress.value}/${job.progress.max}`);
+            // StudioView leaves "Rendering", "Queued" and "Ready" out by their English words; nobody reads them.
+            setStatus(`Rendering ${job.progress.value}/${job.progress.max}`); // i18n-ignore
           } else if (job.progress?.phase) {
-            setStatus(job.progress.phase);
+            setStatus(fromServer(job.progress.phase));
           } else {
-            setStatus(job.status === "queued" ? "Queued" : "Started");
+            setStatus(job.status === "queued" ? "Queued" /* i18n-ignore */ : t("Started"));
           }
         }
       }));
@@ -281,15 +284,15 @@ export function useGenerationActions(view: any) {
           setZenSelectedId(latest.id);
         }
       }
-      setStatus(runMode === "image" ? "Finished. The images are in the gallery." : "Finished. The video is in the gallery.");
+      setStatus(runMode === "image" ? t("Finished. The images are in the gallery.") : t("Finished. The video is in the gallery."));
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Generation failed";
+      const message = error instanceof Error ? error.message : msg("Generation failed");
       galleryPatch((item: GalleryItem) => {
         if (item.status === "pending" && item.jobId && optimisticJobIds.includes(item.jobId)) return { ...item, status: "error", optimistic: false, filename: message };
         return item;
       });
-      setStatus(message);
-      showToast(message, "error");
+      setStatus(fromServer(message));
+      showToast(fromServer(message), "error");
     } finally {
       generatePostingRef.current = false;
     }
@@ -304,17 +307,17 @@ export function useGenerationActions(view: any) {
     // Its pictures are done and only Smart upscale is left: stopping keeps them.
     if (runItems.some((item) => item.progress?.upscaling)) {
       if (!await confirmAction({
-        title: "Stop the upscale?",
-        description: many ? "The pictures are done and stay, at the size they were generated." : "The picture is done and stays, at the size it was generated.",
-        action: "Stop upscale"
+        title: t("Stop the upscale?"),
+        description: many ? t("The pictures are done and stay, at the size they were generated.") : t("The picture is done and stays, at the size it was generated."),
+        action: t("Stop upscale")
       })) return;
       await stopJob(jobId, { keep: true });
       return;
     }
     if (!await confirmAction({
-      title: many ? `Stop all ${runSize} variants?` : "Stop generation?",
-      description: many ? "They’re one run, so they stop together. Nothing is saved." : "It won’t be saved.",
-      action: many ? "Stop all" : "Stop",
+      title: many ? tn(runSize, "Stop {n} variant?", "Stop all {n} variants?") : t("Stop generation?"),
+      description: many ? t("They’re one run, so they stop together. Nothing is saved.") : t("It won’t be saved."),
+      action: many ? t("Stop all") : t("Stop"),
       destructive: true
     })) return;
     await stopJob(jobId);
@@ -323,73 +326,76 @@ export function useGenerationActions(view: any) {
   async function stopJob(jobId: string, { keep = false } = {}) {
     const response = await apiFetch(`/api/jobs/${jobId}/cancel`, { method: "POST" }).catch(() => null);
     if (!response?.ok) {
-      showToast("Couldn’t stop it. It may still be running in ComfyUI.", "error", { action: { label: "Try again", onClick: () => stopJob(jobId, { keep }) } });
+      showToast(t("Couldn’t stop it. It may still be running in ComfyUI."), "error", { action: { label: t("Try again"), onClick: () => stopJob(jobId, { keep }) } });
       return;
     }
     // Kept pictures arrive with the run's next poll; the tiles stay until then.
     if (keep) return;
     galleryRemove([jobId]);
-    setStatus("Ready");
+    setStatus("Ready"); // i18n-ignore
   }
 
   async function cancelQueue() {
-    if (!await confirmAction({"title": "Stop all generations?", "description": "Running and queued generations and upscales stop.", "action": "Stop all", "destructive": true})) return;
+    if (!await confirmAction({"title": t("Stop all generations?"), "description": t("Running and queued generations and upscales stop."), "action": t("Stop all"), "destructive": true})) return;
     await stopQueue();
   }
 
   async function stopQueue() {
     const response = await apiFetch("/api/queue/cancel", { method: "POST" }).catch(() => null);
     if (!response?.ok) {
-      showToast("Couldn’t stop the queue. Generations may still be running in ComfyUI.", "error", { action: { label: "Try again", onClick: stopQueue } });
+      showToast(t("Couldn’t stop the queue. Generations may still be running in ComfyUI."), "error", { action: { label: t("Try again"), onClick: stopQueue } });
       return;
     }
     // A run already upscaling keeps its pictures; they arrive with the next gallery update.
     galleryRemoveWhere((item: GalleryItem) => (item.status === "pending" && !item.progress?.upscaling) || item.status === "canceled");
-    setStatus("Ready");
+    setStatus("Ready"); // i18n-ignore
   }
 
   async function clearGallery() {
-    const where = outputDir ? ` in ${outputDir}` : " in ComfyUI’s output folder";
     if (!await confirmAction({
-      title: "Delete all finished images?",
-      description: `Their files${where} move to HEISS UI’s trash there for 30 days. Hidden isn’t affected.`,
-      action: "Delete all",
+      title: t("Delete all finished images?"),
+      description: outputDir
+        ? t("Their files in {folder} move to HEISS UI’s trash there for 30 days. Hidden isn’t affected.", { folder: outputDir })
+        : t("Their files in ComfyUI’s output folder move to HEISS UI’s trash there for 30 days. Hidden isn’t affected."),
+      action: t("Delete all"),
       destructive: true
     })) return;
     const data = await apiJson<GalleryPayload & { files?: { deleted: number; skipped: number }; trash?: { batch: string; moved: number; days: number } }>("/api/gallery/clear", { method: "POST" }).catch(() => null);
     if (!data) {
-      showToast("Couldn’t clear the gallery. Nothing was deleted.", "error");
+      showToast(t("Couldn’t clear the gallery. Nothing was deleted."), "error");
       return;
     }
     const items = payloadItems(data);
     setGallery(items.filter((item: GalleryItem) => item.status !== "canceled"));
     const moved = data.trash?.moved ?? data.files?.deleted ?? 0;
     const batch = data.trash?.batch || "";
-    showToast(moved ? `Moved ${moved} file${moved === 1 ? "" : "s"} to the trash` : "Gallery cleared", "removed", batch ? { action: { label: "Undo", onClick: () => restoreCleared(batch) } } : undefined);
-    setStatus("Ready");
+    showToast(moved ? tn(moved, "Moved {n} file to the trash", "Moved {n} files to the trash") : t("Gallery cleared"), "removed", batch ? { action: { label: t("Undo"), onClick: () => restoreCleared(batch) } } : undefined);
+    setStatus("Ready"); // i18n-ignore
   }
 
   /** Undo for "Delete all": the batch comes back out of the trash, into the gallery. */
   async function restoreCleared(batch: string) {
     const data = await apiJson<GalleryPayload & { restored: number; missing: number }>("/api/gallery/trash/restore", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ batch }) }).catch(() => null);
     if (!data) {
-      showToast("Couldn’t restore them. They’re still in the trash. Try again from Settings › Library.", "error");
+      showToast(t("Couldn’t restore them. They’re still in the trash. Try again from Settings › Library."), "error");
       return;
     }
     setGallery(payloadItems(data).filter((item: GalleryItem) => item.status !== "canceled"));
-    showToast(data.missing ? `${data.restored} back in the gallery. ${data.missing} file${data.missing === 1 ? "" : "s"} stayed in the trash because newer files have the same name.` : `${data.restored} back in the gallery`, data.missing ? "warning" : "success");
+    showToast(data.missing
+      ? tn(data.missing, "{restored} back in the gallery. {n} file stayed in the trash because newer files have the same name.", "{restored} back in the gallery. {n} files stayed in the trash because newer files have the same name.", { restored: data.restored })
+      : t("{restored} back in the gallery", { restored: data.restored }), data.missing ? "warning" : "success");
   }
 
   async function clearFailedItems() {
-    if (!await confirmAction({"title": "Clear failed generations?", "description": "Removes failed and interrupted items from the gallery.", "action": "Clear", "destructive": true})) return;
+    if (!await confirmAction({"title": t("Clear failed generations?"), "description": t("Removes failed and interrupted items from the gallery."), "action": t("Clear##failed images"), "destructive": true})) return;
     const data = await apiJson<GalleryPayload>("/api/gallery/errors/clear", { method: "POST" }).catch(() => null);
-    if (!data) { showToast("Couldn’t clear failed generations", "error"); return; }
+    if (!data) { showToast(t("Couldn’t clear failed generations"), "error"); return; }
     setGallery(payloadItems(data).filter((item: GalleryItem) => item.status !== "canceled"));
-    setStatus("Ready");
+    setStatus("Ready"); // i18n-ignore
   }
 
   async function resetAllSettings() {
-    if (!await confirmAction({"title": "Reset all settings?", "description": "Preferences, prompt drafts and saved LoRA stacks are deleted here and on the server. The page reloads. This can’t be undone.", "action": "Reset", "destructive": true, "irreversible": true})) return;
+    if (!await confirmAction({"title": t("Reset all settings?"), "description": t("Preferences, prompt drafts and saved LoRA stacks are deleted here and on the server. The page reloads. This can’t be undone."), "action": t("Reset"), "destructive": true, "irreversible": true})) return;
     localStorage.removeItem("heiss-ui-draft");
     localStorage.removeItem("heiss-ui-prefs");
     localStorage.removeItem("j-ai-studio-draft");
@@ -405,7 +411,7 @@ export function useGenerationActions(view: any) {
   }
 
   async function clearAllCache() {
-    if (!await confirmAction({"title": "Clear cache?", "description": "Clears cached previews and frees ComfyUI’s memory. The gallery isn’t affected.", "action": "Clear", "destructive": false})) return;
+    if (!await confirmAction({"title": t("Clear cache?"), "description": t("Clears cached previews and frees ComfyUI’s memory. The gallery isn’t affected."), "action": t("Clear"), "destructive": false})) return;
     await clearCaches();
   }
 
@@ -414,15 +420,15 @@ export function useGenerationActions(view: any) {
       await caches.keys().then((keys) => Promise.all(keys.map((key) => caches.delete(key)))).catch(() => null);
     }
     const data = await apiFetch("/api/cache/clear", { method: "POST" }).then((res) => res.ok ? res.json() : null).catch(() => null);
-    if (!data) { showToast("Couldn’t clear ComfyUI’s cache", "error", { action: { label: "Try again", onClick: clearCaches } }); return; }
+    if (!data) { showToast(t("Couldn’t clear ComfyUI’s cache"), "error", { action: { label: t("Try again"), onClick: clearCaches } }); return; }
     setGallery(payloadItems(data).filter((item: GalleryItem) => item.status !== "canceled"));
-    showToast("Cache cleared", "removed");
-    setStatus("Ready");
+    showToast(t("Cache cleared"), "removed");
+    setStatus("Ready"); // i18n-ignore
   }
 
   async function openOutputFolder() {
     const response = await apiFetch("/api/open-output-folder", { method: "POST" }).catch(() => null);
-    if (!response?.ok) showToast("Couldn’t open the folder", "error");
+    if (!response?.ok) showToast(t("Couldn’t open the folder"), "error");
   }
 
   // Deletes wait out the undo toast before the file is actually removed: they
@@ -436,7 +442,7 @@ export function useGenerationActions(view: any) {
     // Put it back: the server still has it, and the screen must say so.
     galleryUpsert([item]);
     const reason = await response?.json().then((data: { error?: string }) => data?.error).catch(() => null);
-    showToast(reason || "Couldn’t delete it, so it’s back in the gallery.", "error");
+    showToast(reason ? fromServer(reason) : t("Couldn’t delete it, so it’s back in the gallery."), "error");
   }
 
   // Leaving the page commits whatever is still waiting; keepalive lets the request finish.
@@ -452,10 +458,10 @@ export function useGenerationActions(view: any) {
 
   async function deleteItem(item: GalleryItem, confirmed = false) {
     if (!confirmed && !await confirmAction(item.privateVault
-      ? {"title": "Delete from Hidden?", "description": "This image and its upscale are erased. There’s no other copy.", "action": "Delete", "destructive": true}
+      ? {"title": t("Delete from Hidden?"), "description": t("This image and its upscale are erased. There’s no other copy."), "action": t("Delete"), "destructive": true}
       : item.library
-        ? {"title": "Remove from the gallery?", "description": "The file stays in its folder.", "action": "Remove"}
-        : {"title": "Delete this image?", "description": "The file is deleted from disk.", "action": "Delete", "destructive": true})) return;
+        ? {"title": t("Remove from the gallery?"), "description": t("The file stays in its folder."), "action": t("Remove")}
+        : {"title": t("Delete this image?"), "description": t("The file is deleted from disk."), "action": t("Delete"), "destructive": true})) return;
     // In the viewer, step to the next image rather than closing, so culling a batch stays in place.
     if (active?.id === item.id) {
       const items = ((visibleGallery || []) as GalleryItem[]).filter((entry) => entry.status === "pending" || entry.status === "done" || entry.status === "error");
@@ -475,13 +481,13 @@ export function useGenerationActions(view: any) {
   function offerUndo(targets: GalleryItem[]) {
     targets.forEach((item) => pendingDeletes.current.set(item.id, item));
     const hiddenOnes = targets.some((item) => item.privateVault);
-    toast.removed(hiddenOnes ? "Deleted from Hidden" : "Image deleted", {
+    toast.removed(hiddenOnes ? t("Deleted from Hidden") : t("Image deleted"), {
       group: hiddenOnes ? "delete-hidden" : "delete",
       count: targets.length,
-      plural: (count) => hiddenOnes ? `${count} deleted from Hidden` : `${count} images deleted`,
+      plural: (count) => hiddenOnes ? tn(count, "{n} deleted from Hidden", "{n} deleted from Hidden") : tn(count, "{n} image deleted", "{n} images deleted"),
       duration: UNDO_MS,
       action: {
-        label: "Undo",
+        label: t("Undo"),
         onClick: () => {
           const back = targets.filter((item) => pendingDeletes.current.delete(item.id));
           if (back.length) galleryUpsert(back);
@@ -500,9 +506,9 @@ export function useGenerationActions(view: any) {
     if (targets.length === 1) return deleteItem(targets[0]);
     const hiddenOnes = targets.some((item) => item.privateVault);
     if (!await confirmAction({
-      title: `Delete ${targets.length} images?`,
-      description: hiddenOnes ? "They and their upscales are erased. There’s no other copy." : "Their files are deleted from disk.",
-      action: `Delete ${targets.length}`,
+      title: tn(targets.length, "Delete {n} image?", "Delete {n} images?"),
+      description: hiddenOnes ? t("They and their upscales are erased. There’s no other copy.") : t("Their files are deleted from disk."),
+      action: t("Delete {n}", { n: targets.length }),
       destructive: true
     })) return;
     if (active && targets.some((item) => item.id === active.id)) setActive(null);
@@ -522,7 +528,7 @@ export function useGenerationActions(view: any) {
   async function freeMemoryAndRetry(item: GalleryItem) {
     const response = await apiFetch("/api/comfy/free", { method: "POST" }).catch(() => null);
     if (!response?.ok) {
-      showToast("Couldn’t reach ComfyUI to free its memory", "error", { action: { label: "Try again", onClick: () => freeMemoryAndRetry(item) } });
+      showToast(t("Couldn’t reach ComfyUI to free its memory"), "error", { action: { label: t("Try again"), onClick: () => freeMemoryAndRetry(item) } });
       return;
     }
     await retryFailed(item, { tiledDecode: Boolean(item.failure?.retry?.tiledDecode) });
@@ -534,16 +540,16 @@ export function useGenerationActions(view: any) {
     if (!download) return;
     try {
       await downloadActions.replace(download.id);
-      showToast(`Downloading ${download.label} again. Generate when it’s done.`, "default");
+      showToast(t("Downloading {name} again. Generate when it’s done.", { name: fromServer(download.label) }), "default");
     } catch (error) {
-      showToast(error instanceof Error ? error.message : "Couldn’t start the download", "error");
+      showToast(error instanceof Error ? fromServer(error.message) : t("Couldn’t start the download"), "error");
     }
   }
 
   /** A file ComfyUI no longer lists: look again, so the pickers show what is really there. */
   function rescanModels() {
     refreshModels?.(true);
-    showToast("Rescanning models", "default");
+    showToast(t("Rescanning models"), "default");
   }
 
   const failureFixes = { retry: retryFailed, freeMemoryAndRetry, redownload: redownloadDamaged, rescan: rescanModels };

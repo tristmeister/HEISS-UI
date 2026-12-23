@@ -1,3 +1,4 @@
+import { formatNumber, fromServer, interpolate, msg, t } from '../i18n/core.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError, apiJson } from './api';
 import type { AutoUpscale, GalleryItem, NativeSize, NativeSupport, Preferences, UpscaleInstall, UpscaleQuality, UpscaleStatus } from './types';
@@ -41,14 +42,14 @@ export function useUpscaleClock(item: GalleryItem | null | undefined) {
 /** "Upscaling · About 20 s left", or "Waiting to upscale" while it is still behind other work. */
 export function upscaleLeftLine(item: GalleryItem, leftMs: number | null) {
   if (leftMs === null) return "";
-  return `${item.upscale?.progress?.runStartedAt ? "Upscaling" : "Waiting to upscale"} · ${formatLeft(leftMs)}`;
+  return `${item.upscale?.progress?.runStartedAt ? t("Upscaling") : t("Waiting to upscale")} · ${formatLeft(leftMs)}`;
 }
 
 /** "20 s", "2 min": the time left where a label has room for little. */
 export function shortLeft(ms: number) {
-  if (ms <= 1500) return "almost";
+  if (ms <= 1500) return t("almost");
   const seconds = Math.ceil(ms / 1000);
-  return seconds < 60 ? `${seconds} s` : `${Math.round(seconds / 60)} min`;
+  return seconds < 60 ? t("{n} s", { n: seconds }) : t("{n} min", { n: Math.round(seconds / 60) });
 }
 
 /** The upscale control's tip, for the tile, the viewer and their labels. */
@@ -56,18 +57,19 @@ export function upscaleTooltip(item: GalleryItem, leftMs: number | null = null) 
   const state = item.upscale;
   if (state?.status === "running") {
     // Time left once this machine has upscaled enough to say; SeedVR2's own count is the fallback.
-    if (leftMs !== null) return `${upscaleLeftLine(item, leftMs)} · click to stop`;
-    const step = state.progress?.max ? ` · ${state.progress.value}/${state.progress.max}` : "";
-    return `Upscaling${step} · click to stop`;
+    if (leftMs !== null) return t("{status} · click to stop", { status: upscaleLeftLine(item, leftMs) });
+    return state.progress?.max
+      ? t("Upscaling · {step} · click to stop", { step: `${state.progress.value}/${state.progress.max}` })
+      : t("Upscaling · click to stop");
   }
-  if (state?.status === "error") return `${state.error || "Upscale failed"}. Click to try again`;
-  if (state?.url) return item.upscaleActive ? "Showing the upscale · click for the original" : "Showing the original · click for the upscale";
-  return "Smart upscale";
+  if (state?.status === "error") return t("{error}. Click to try again", { error: state.error ? fromServer(state.error) : t("Upscale failed") });
+  if (state?.url) return item.upscaleActive ? t("Showing the upscale · click for the original") : t("Showing the original · click for the upscale");
+  return t("Smart upscale");
 }
 
 /** Decimal units, like the Finder and every model setup panel, so one file never shows two sizes. */
 export function formatBytes(bytes = 0) {
-  if (!bytes) return "unknown size";
+  if (!bytes) return t("unknown size");
   const units = ["B", "KB", "MB", "GB", "TB"];
   let value = bytes;
   let unit = 0;
@@ -75,19 +77,20 @@ export function formatBytes(bytes = 0) {
     value /= 1000;
     unit += 1;
   }
-  return `${value >= 10 || unit === 0 ? Math.round(value) : value.toFixed(1)} ${units[unit]}`;
+  const digits = value >= 10 || unit === 0 ? 0 : 1;
+  return `${formatNumber(value, { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: false })} ${units[unit]}`;
 }
 
-/** The three efforts, with what each first download weighs (DiT plus the shared VAE). */
+/** The three efforts, with what each first download weighs (DiT plus the shared VAE). Labels and details are shown with t(). */
 export const upscaleEfforts = [
-  { value: "fast", label: "Fast", scale: "1.5×", model: "SeedVR2 3B", detail: "1.5× with the 3B model. Uses the least graphics memory.", downloadBytes: 3_892_869_510 },
-  { value: "balanced", label: "Balanced", scale: "2×", model: "SeedVR2 7B", detail: "2× with the 7B fp8 model.", downloadBytes: 8_967_621_152 },
-  { value: "high", label: "High", scale: "3×", model: "SeedVR2 7B fp16", detail: "3× with the 7B fp16 model. Slowest, and uses the most graphics memory.", downloadBytes: 16_980_659_238 }
+  { value: "fast", label: msg("Fast"), scale: "1.5×", model: "SeedVR2 3B", detail: msg("1.5× with the 3B model. Uses the least graphics memory."), downloadBytes: 3_892_869_510 },
+  { value: "balanced", label: msg("Balanced"), scale: "2×", model: "SeedVR2 7B", detail: msg("2× with the 7B fp8 model."), downloadBytes: 8_967_621_152 },
+  { value: "high", label: msg("High"), scale: "3×", model: "SeedVR2 7B fp16", detail: msg("3× with the 7B fp16 model. Slowest, and uses the most graphics memory."), downloadBytes: 16_980_659_238 }
 ] as const;
 
 /** The size menu's preset tabs; Custom is the size menu's own (customSize). */
 export const autoUpscaleTiers: { value: AutoUpscale; label: string }[] = [
-  { value: "none", label: "Default" },
+  { value: "none", label: msg("Default") },
   { value: "2k", label: "2K" }
 ];
 
@@ -158,30 +161,30 @@ export function tiledDecodeFor(plan: SizePlan | null) {
 }
 
 export function upscaleQualityLabel(quality = "balanced") {
-  return upscaleEfforts.find((effort) => effort.value === quality)?.label || "Balanced";
+  return t(upscaleEfforts.find((effort) => effort.value === quality)?.label || 'Balanced');
 }
 
 /** Why an image could not be upscaled, shown in a popover on its upscale button. */
 export type UpscaleNotice = { title: string; message: string; reason: string };
 
 const noticeTitles: Record<string, string> = {
-  missing: "The image file is missing",
-  video: "Only images can be upscaled",
-  unfinished: "Still rendering",
-  source: "Couldn’t read the original",
-  switch: "Couldn’t switch versions",
-  cancel: "Couldn’t stop the upscale",
-  failed: "Upscale failed"
+  missing: msg("The image file is missing"),
+  video: msg("Only images can be upscaled"),
+  unfinished: msg("Still rendering"),
+  source: msg("Couldn’t read the original"),
+  switch: msg("Couldn’t switch versions"),
+  cancel: msg("Couldn’t stop the upscale"),
+  failed: msg("Upscale failed")
 };
 
 export function upscaleNoticeFrom(error: unknown, fallbackReason = ""): UpscaleNotice {
   const reason = error instanceof ApiError && error.reason ? error.reason : fallbackReason;
-  const message = error instanceof Error ? error.message : "The upscale didn’t start.";
+  const message = error instanceof Error ? fromServer(error.message) : t("The upscale didn’t start.");
   const offline = error instanceof TypeError;
   return {
     reason,
-    title: noticeTitles[reason] || (offline ? "Can’t reach HEISS UI" : "Couldn’t start the upscale"),
-    message: offline ? "Make sure it’s running, then try again." : message
+    title: noticeTitles[reason] ? t(noticeTitles[reason]) : offline ? t("Can’t reach HEISS UI") : t("Couldn’t start the upscale"),
+    message: offline ? t("Make sure it’s running, then try again.") : message
   };
 }
 
@@ -224,15 +227,16 @@ export function useUpscale({ gallery, prefs, showToast, loadGalleryDelta, patchG
       const now = item.upscale?.status || "";
       const before = seen.get(item.id);
       if (before === "running" && now === "error") {
-        setNotice(item.id, { reason: "failed", title: noticeTitles.failed, message: item.upscale?.error || "ComfyUI stopped the upscale. Check its window for details." });
+        setNotice(item.id, { reason: "failed", title: t(noticeTitles.failed), message: item.upscale?.error ? fromServer(item.upscale.error) : t("ComfyUI stopped the upscale. Check its window for details.") });
       }
       // Sealed into Hidden, but ComfyUI's own copy is still readable where HEISS UI could not reach it.
       if (before === "running" && now === "done" && item.upscale?.leftBehind) {
-        showToast("Upscaled in Hidden. ComfyUI’s copy is still in its output folder (heiss-ui). If ComfyUI runs on this computer, set that folder in Settings › Library to remove these copies.", "warning");
+        showToast(t("Upscaled in Hidden. ComfyUI’s copy is still in its output folder (heiss-ui). If ComfyUI runs on this computer, set that folder in Settings › Library to remove these copies."), "warning");
       }
       seen.set(item.id, now);
     }
   }, [gallery, setNotice, showToast]);
+  // English, like the server's own: shown with fromServer().
   const [reason, setReason] = useState("");
   const [offline, setOffline] = useState(false);
   const [setupOpen, setSetupOpen] = useState(false);
@@ -261,27 +265,27 @@ export function useUpscale({ gallery, prefs, showToast, loadGalleryDelta, patchG
     try {
       response = await fetch(url);
     } catch {
-      return failStatus("Can’t reach HEISS UI.", true);
+      return failStatus(msg("Can’t reach HEISS UI."), true);
     }
     // Report what actually came back rather than guessing at a cause: a non-JSON
     // body means something other than this route answered (SPA shell, proxy).
     const contentType = response.headers.get("content-type") || "";
     if (!contentType.includes("application/json")) {
       console.warn(`Smart upscale status: ${contentType || "unknown type"} (HTTP ${response.status}) instead of JSON`);
-      return failStatus("Restart HEISS UI to finish updating.");
+      return failStatus(msg("Restart HEISS UI to finish updating."));
     }
     let payload: UpscaleStatus & { error?: string; offline?: boolean };
     try {
       payload = await response.json();
     } catch {
-      return failStatus(`Couldn’t read the smart upscale status (HTTP ${response.status}).`);
+      return failStatus(interpolate(msg("Couldn’t read the smart upscale status (HTTP {status})."), { status: String(response.status) }));
     }
     if (!response.ok) {
       if (payload?.install !== undefined) setInstall(payload.install);
-      return failStatus(payload?.error || `Couldn’t check smart upscale (HTTP ${response.status}).`, Boolean(payload?.offline));
+      return failStatus(payload?.error || interpolate(msg("Couldn’t check smart upscale (HTTP {status})."), { status: String(response.status) }), Boolean(payload?.offline));
     }
     if (typeof payload?.nodesInstalled !== "boolean") {
-      return failStatus(`Couldn’t check smart upscale’s nodes (HTTP ${response.status}).`);
+      return failStatus(interpolate(msg("Couldn’t check smart upscale’s nodes (HTTP {status})."), { status: String(response.status) }));
     }
     setStatus(payload);
     setInstall(payload.install);
@@ -389,7 +393,7 @@ export function useUpscale({ gallery, prefs, showToast, loadGalleryDelta, patchG
       });
       setInstall(started.install);
     } catch (error) {
-      setStartError(error instanceof Error ? error.message : "Couldn’t start the download");
+      setStartError(error instanceof Error ? fromServer(error.message) : t("Couldn’t start the download"));
     } finally {
       startingRef.current = false;
     }

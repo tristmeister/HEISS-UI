@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { apiJson } from './api';
+import { locale, t } from '../i18n/core.js';
 
 /**
  * Recent prompts, kept by the server (server/prompt-history.js) so every
@@ -138,11 +139,11 @@ export function whenUsed(at: string) {
   const time = Date.parse(at);
   if (!Number.isFinite(time) || time <= 0) return "";
   const minutes = Math.max(0, Math.round((Date.now() - time) / 60000));
-  if (minutes < 1) return "now";
-  if (minutes < 60) return `${minutes} min`;
+  if (minutes < 1) return t("now");
+  if (minutes < 60) return t("{n} min", { n: minutes });
   const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours} h`;
+  if (hours < 24) return t("{n} h", { n: hours });
   const date = new Date(time);
-  if (hours < 24 * 6) return date.toLocaleDateString(undefined, { weekday: "short" });
-  return date.toLocaleDateString(undefined, { day: "numeric", month: "short", year: date.getFullYear() === new Date().getFullYear() ? undefined : "numeric" });
+  if (hours < 24 * 6) return date.toLocaleDateString(locale(), { weekday: "short" });
+  return date.toLocaleDateString(locale(), { day: "numeric", month: "short", year: date.getFullYear() === new Date().getFullYear() ? undefined : "numeric" });
 }

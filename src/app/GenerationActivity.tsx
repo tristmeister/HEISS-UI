@@ -1,3 +1,5 @@
+import { t, tn } from '../i18n/core.js';
+import { useLanguage } from '../i18n/react';
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatedNumber } from './AnimatedNumber';
 import { formatLeft, progressLine, progressReading, useRunClock } from './GenerationProgress';
@@ -37,6 +39,7 @@ export function useGenerationActivity({ items, enabled, watching, reveal, onJump
   onJump: (item: GalleryItem) => void;
   onView: (item: GalleryItem) => void;
 }): Activity | null {
+  useLanguage();
   const pending = items.filter((item) => item.status === 'pending');
   // The one ComfyUI is working on; the rest wait behind it.
   const current = pending.find((item) => item.progress?.runStartedAt || (item.progress?.max || 0) > 0) || pending[pending.length - 1] || null;
@@ -86,7 +89,7 @@ export function useGenerationActivity({ items, enabled, watching, reveal, onJump
 
   if (standingIn && current) {
     const ratio = clock.ratio ?? (reading.kind === 'steps' ? reading.ratio : null);
-    const kind = current.type === 'video' ? 'video' : 'image';
+    const video = current.type === 'video';
     const waiting = reading.kind === 'queued';
     const step = progressLine(current.progress);
     const left = clock.leftMs !== null ? formatLeft(clock.leftMs) : '';
@@ -96,15 +99,15 @@ export function useGenerationActivity({ items, enabled, watching, reveal, onJump
       phase: waiting ? 'queued' : 'running',
       state: 'live',
       glyph: <WorkFrame src={reveal(current) ? current.preview : ''} working={!waiting} />,
-      title: waiting ? 'Waiting for ComfyUI' : pending.length > 1 ? <>Generating <AnimatedNumber value={pending.length} /> {kind}s</> : `Generating ${kind === 'video' ? 'a video' : 'an image'}`,
+      title: waiting ? t('Waiting for ComfyUI') : pending.length > 1 ? <GeneratingCount count={pending.length} video={video} /> : video ? t('Generating a video') : t('Generating an image'),
       figure: ratio !== null ? <><AnimatedNumber value={Math.floor(ratio * 100)} />%</> : undefined,
       progress: waiting ? undefined : ratio ?? 0,
-      meta: [step, left].filter(Boolean).join(' · ') || prompt || 'Starting',
+      meta: [step, left].filter(Boolean).join(' · ') || prompt || t('Starting'),
       metaTitle: prompt || undefined,
-      open: { label: 'Show the generation', run: () => onJump(current) },
+      open: { label: t("Show the generation"), run: () => onJump(current) },
       dismiss: {
-        label: 'Hide until the next run',
-        title: 'Hide until the next run',
+        label: t("Hide until the next run"),
+        title: t("Hide until the next run"),
         run: () => setPutAway((current) => new Set([...current, ...pendingJobs]))
       }
     };
@@ -113,7 +116,6 @@ export function useGenerationActivity({ items, enabled, watching, reveal, onJump
   if (landed && enabled) {
     const first = landed.items[0];
     const count = landed.items.length;
-    const kind = first.type === 'video' ? 'video' : 'image';
     const shown = landed.items.filter(reveal);
     const prompt = shown.length && !first.promptProtected ? titleFromPrompt(first.prompt || '') : '';
     return {
@@ -121,15 +123,26 @@ export function useGenerationActivity({ items, enabled, watching, reveal, onJump
       phase: `landed:${landed.key}`,
       state: 'done',
       glyph: <ResultFan items={shown.slice(0, RESULT_FAN)} />,
-      title: count === 1 ? `${kind === 'video' ? 'Video' : 'Image'} ready` : `${count} ${kind}s ready`,
-      meta: prompt || 'In the gallery',
+      title: first.type === 'video' ? tn(count, 'Video ready', '{n} videos ready') : tn(count, 'Image ready', '{n} images ready'),
+      meta: prompt || t('In the gallery'),
       metaTitle: prompt || undefined,
-      action: { label: 'View', run: () => { setLanded(null); onView(first); } },
-      dismiss: { label: 'Dismiss', run: () => setLanded(null) },
+      action: { label: t("View"), run: () => { setLanded(null); onView(first); } },
+      dismiss: { label: t("Dismiss"), run: () => setLanded(null) },
       expire: { after: DONE_HOLD_MS, run: () => setLanded(null) }
     };
   }
   return null;
+}
+
+/** "Generating 4 images", its number rolling as runs finish. */
+function GeneratingCount({ count, video }: { count: number; video: boolean }) {
+  useLanguage();
+  // The number is a component, so the sentence is made around a mark and opened there.
+  const mark = '\u0000';
+  const [before, after = ''] = (video
+    ? tn(count, 'Generating {n} video', 'Generating {n} videos', { n: mark })
+    : tn(count, 'Generating {n} image', 'Generating {n} images', { n: mark })).split(mark);
+  return <>{before}<AnimatedNumber value={count} />{after}</>;
 }
 
 /** The live preview in a small frame, with heat passing over it while ComfyUI works. */

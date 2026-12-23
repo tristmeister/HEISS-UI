@@ -1,3 +1,5 @@
+import { fromServer, t, tn } from '../i18n/core.js';
+import { useLanguage } from '../i18n/react';
 import React from 'react';
 import { Pause, Play, X } from 'lucide-react';
 import { AnimatedNumber } from './AnimatedNumber';
@@ -11,8 +13,6 @@ import type { ModelDownload } from './types';
 
 const READY_HOLD_MS = 4200;
 
-const placeName: Record<DownloadOrigin['kind'], string> = { starter: 'Get a model', setup: 'Workflows' };
-
 /** Where a download lives: where it was started this session, else a starter model's card if it is one, else its workflow's setup panel. */
 function placeOf(item: ModelDownload): DownloadOrigin['kind'] | null {
   const origin = downloadOrigin(item.id);
@@ -21,8 +21,8 @@ function placeOf(item: ModelDownload): DownloadOrigin['kind'] | null {
   return starter === null ? null : starter ? 'starter' : 'setup';
 }
 
-function waiting(count: number, word: string) {
-  return count ? <><span aria-hidden="true">+{count}</span><span className="sr-only">, {count} more {word}</span></> : undefined;
+function moreBadge(count: number, spoken: string) {
+  return count ? <><span aria-hidden="true">+{count}</span><span className="sr-only">, {spoken}</span></> : undefined;
 }
 
 /**
@@ -39,6 +39,7 @@ function waiting(count: number, word: string) {
  * so the app catches up wherever it is.
  */
 export function useModelDownloadActivity({ onDone, hidden, onOpen }: { onDone: (item: ModelDownload) => void; hidden: boolean; onOpen: (where: DownloadOrigin['kind']) => void }): Activity | null {
+  useLanguage();
   const [flash, setFlash] = React.useState<ModelDownload | null>(null);
   const [failed, setFailed] = React.useState<ModelDownload | null>(null);
   const downloads = useModelDownloads({
@@ -65,36 +66,36 @@ export function useModelDownloadActivity({ onDone, hidden, onOpen }: { onDone: (
     : mode === 'paused' ? { ...held[0], ...downloadFor(state, held[0].file), id: held[0].id }
     : mode === 'error' ? failed
     : flash;
-  const label = shown?.label || 'model file';
+  const label = fromServer(shown?.label) || t('model file');
   const received = shown?.receivedBytes || 0;
   const total = shown?.totalBytes || 0;
   const progress = total ? Math.min(1, received / total) : 0;
   const speed = active?.bytesPerSecond || 0;
-  const title = mode === 'downloading' ? `Downloading ${label}`
-    : mode === 'paused' ? `${label} paused`
-    : mode === 'canceled' ? (canceled.length > 1 ? `${canceled.length} downloads canceled` : `${label} canceled`)
-    : mode === 'ready' ? `${flash?.label || 'File'} downloaded`
-    : `${failed?.label || 'Download'} stopped`;
-  const sizes = received ? `${formatBytes(received)} of ${formatBytes(total)}` : total ? formatBytes(total) : '';
+  const title = mode === 'downloading' ? t('Downloading {name}', { name: label })
+    : mode === 'paused' ? t('{name} paused', { name: label })
+    : mode === 'canceled' ? (canceled.length > 1 ? tn(canceled.length, '{n} download canceled', '{n} downloads canceled') : t('{name} canceled', { name: label }))
+    : mode === 'ready' ? (flash?.label ? t('{name} downloaded', { name: label }) : t('File downloaded'))
+    : failed?.label ? t('{name} stopped', { name: label }) : t('Download stopped');
+  const sizes = received ? t('{received} of {total}', { received: formatBytes(received), total: formatBytes(total) }) : total ? formatBytes(total) : '';
   const meta = mode === 'downloading'
-    ? [sizes, active?.verifying ? 'checking the file' : speed > 0 ? `${formatBytes(speed)}/s` : active?.reconnecting ? 'connection dropped, reconnecting' : 'connecting', speed > 0 ? formatEta((total - received) / speed) : ''].filter(Boolean).join(' · ')
-    : mode === 'paused' ? [sizes, 'resumes where it stopped'].filter(Boolean).join(' · ')
-    : mode === 'canceled' ? (received ? `Undo keeps the ${formatBytes(received)} already here` : 'Undo puts it back in line')
-    : mode === 'ready' ? 'Ready to use'
-    : failed?.needsBrowser ? 'Open model setup to download it in the browser'
-    : failed?.retryable === false ? (failed.error || 'Open model setup for details')
-    : failed?.error ? `${failed.error}. Click to resume`
-    : 'Click to resume';
+    ? [sizes, active?.verifying ? t('checking the file') : speed > 0 ? `${formatBytes(speed)}/s` : active?.reconnecting ? t('connection dropped, reconnecting') : t('connecting'), speed > 0 ? formatEta((total - received) / speed) : ''].filter(Boolean).join(' · ')
+    : mode === 'paused' ? [sizes, t('resumes where it stopped')].filter(Boolean).join(' · ')
+    : mode === 'canceled' ? (received ? t('Undo keeps the {size} already here', { size: formatBytes(received) }) : t('Undo puts it back in line'))
+    : mode === 'ready' ? t('Ready to use')
+    : failed?.needsBrowser ? t('Open model setup to download it in the browser')
+    : failed?.retryable === false ? (fromServer(failed.error) || t('Open model setup for details'))
+    : failed?.error ? `${fromServer(failed.error).replace(/[.。]$/, '')} · ${t('Click to resume')}`
+    : t('Click to resume');
 
   // A failed request leaves the island as it was; the next poll says how things stand.
   const guard = (action: () => Promise<unknown>) => () => action().catch(() => downloads.refresh());
   // One key for Pause and Resume: the same button changes, so keyboard focus stays on it.
   const controls: ActivityControl[] | undefined = mode === 'downloading' ? [
-    ...(active?.verifying ? [] : [{ key: 'toggle', icon: <Pause size={14} fill="currentColor" strokeWidth={0} />, tip: queued ? 'Pause all' : 'Pause', label: queued ? `Pause all ${queued + 1} downloads` : `Pause ${label}`, run: guard(islandActions.pauseAll) }]),
-    { key: 'cancel', icon: <X size={15} />, tone: 'danger', tip: 'Cancel', label: `Cancel ${label}`, run: guard(() => islandActions.cancel([active!])) }
+    ...(active?.verifying ? [] : [{ key: 'toggle', icon: <Pause size={14} fill="currentColor" strokeWidth={0} />, tip: queued ? t('Pause all') : t('Pause'), label: queued ? tn(queued + 1, 'Pause all {n} downloads', 'Pause all {n} downloads') : t('Pause {name}', { name: label }), run: guard(islandActions.pauseAll) }]),
+    { key: 'cancel', icon: <X size={15} />, tone: 'danger', tip: t('Cancel'), label: t('Cancel {name}', { name: label }), run: guard(() => islandActions.cancel([active!])) }
   ] : mode === 'paused' ? [
-    { key: 'toggle', icon: <Play size={14} fill="currentColor" strokeWidth={0} />, tip: held.length > 1 ? 'Resume all' : 'Resume', label: held.length > 1 ? `Resume all ${held.length} downloads` : `Resume ${label}`, run: guard(islandActions.resumeAll) },
-    { key: 'cancel', icon: <X size={15} />, tone: 'danger', tip: held.length > 1 ? 'Cancel all' : 'Cancel', label: held.length > 1 ? `Cancel all ${held.length} downloads` : `Cancel ${label}`, run: guard(() => islandActions.cancel(held)) }
+    { key: 'toggle', icon: <Play size={14} fill="currentColor" strokeWidth={0} />, tip: held.length > 1 ? t('Resume all') : t('Resume'), label: held.length > 1 ? tn(held.length, 'Resume all {n} downloads', 'Resume all {n} downloads') : t('Resume {name}', { name: label }), run: guard(islandActions.resumeAll) },
+    { key: 'cancel', icon: <X size={15} />, tone: 'danger', tip: held.length > 1 ? t('Cancel all') : t('Cancel'), label: held.length > 1 ? tn(held.length, 'Cancel all {n} downloads', 'Cancel all {n} downloads') : t('Cancel {name}', { name: label }), run: guard(() => islandActions.cancel(held)) }
   ] : undefined;
 
   const place = shown ? placeOf(shown) : null;
@@ -116,18 +117,18 @@ export function useModelDownloadActivity({ onDone, hidden, onOpen }: { onDone: (
       </span>
     ),
     title,
-    badge: mode === 'downloading' ? waiting(queued, 'waiting') : mode === 'paused' ? waiting(held.length - 1, 'paused') : undefined,
+    badge: mode === 'downloading' ? moreBadge(queued, tn(queued, '{n} more waiting', '{n} more waiting')) : mode === 'paused' ? moreBadge(held.length - 1, tn(held.length - 1, '{n} more paused', '{n} more paused')) : undefined,
     figure: mode === 'downloading' || mode === 'paused' ? <><AnimatedNumber value={Math.floor(progress * 100)} />%</> : undefined,
     progress: mode === 'downloading' || mode === 'paused' ? progress : undefined,
     meta,
     metaTitle: mode === 'error' ? meta : undefined,
-    open: { label: `${title}. Show it in ${place ? placeName[place] : 'model setup'}`, run: () => { open(); } },
-    openHint: place ? `Show in ${placeName[place]}` : 'Show',
+    open: { label: place === 'starter' ? t('{title}. Show it in Get a model', { title }) : place === 'setup' ? t('{title}. Show it in Workflows', { title }) : t('{title}. Show it in model setup', { title }), run: () => { open(); } },
+    openHint: place === 'starter' ? t('Show in Get a model') : place === 'setup' ? t('Show in Workflows') : t('Show'),
     controls,
-    action: mode === 'canceled' ? { label: 'Undo', run: () => { islandActions.undoCancel().catch(() => downloads.refresh()); } } : undefined,
-    dismiss: mode === 'canceled' ? { label: 'Discard now', title: 'Discard now', run: islandActions.commitCancel }
-      : mode === 'paused' ? { label: 'Hide. It stays paused', title: 'Hide. It stays paused', run: islandActions.forgetHeld }
-      : mode !== 'downloading' ? { label: 'Dismiss', run: dismiss } : undefined,
+    action: mode === 'canceled' ? { label: t("Undo"), run: () => { islandActions.undoCancel().catch(() => downloads.refresh()); } } : undefined,
+    dismiss: mode === 'canceled' ? { label: t("Discard now"), title: t("Discard now"), run: islandActions.commitCancel }
+      : mode === 'paused' ? { label: t("Hide. It stays paused"), title: t("Hide. It stays paused"), run: islandActions.forgetHeld }
+      : mode !== 'downloading' ? { label: t("Dismiss"), run: dismiss } : undefined,
     expire: mode === 'ready' ? { after: READY_HOLD_MS, run: () => setFlash(null) } : undefined
   };
 }

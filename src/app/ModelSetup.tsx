@@ -1,3 +1,5 @@
+import { formatNumber, fromServer, msg, t, tn } from '../i18n/core.js';
+import { useLanguage } from '../i18n/react';
 import React from 'react';
 import { Check, ChevronDown, Download, ExternalLink, Pause, Play, RefreshCw, RotateCw, X } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
@@ -16,22 +18,23 @@ import { apiJson } from './api';
 function formatBytes(bytes = 0) {
   if (!bytes) return '';
   const gb = bytes / 1e9;
-  return gb >= 1 ? `${gb.toFixed(gb >= 10 ? 0 : 1)} GB` : `${Math.max(1, Math.round(bytes / 1e6))} MB`;
+  const digits = gb >= 10 ? 0 : 1;
+  return gb >= 1 ? `${formatNumber(gb, { minimumFractionDigits: digits, maximumFractionDigits: digits })} GB` : `${formatNumber(Math.max(1, Math.round(bytes / 1e6)))} MB`;
 }
 
 const partVerb: Record<MissingPart['part'], string> = {
-  encoder: 'Text encoder',
+  encoder: msg('Text encoder'),
   vae: 'VAE',
-  model: 'Model file',
-  vision: 'Vision encoder',
+  model: msg('Model file'),
+  vision: msg('Vision encoder'),
   comfy: 'ComfyUI'
 };
 
 /** One plain line for the parts people new to ComfyUI will not know by name. */
 const partHint: Partial<Record<MissingPart['part'], string>> = {
-  encoder: 'Reads your prompt for the model',
-  vae: 'Turns the model’s result into pixels',
-  vision: 'Reads your start image for the model'
+  encoder: msg('Reads your prompt for the model'),
+  vae: msg('Turns the model’s result into pixels'),
+  vision: msg('Reads your start image for the model')
 };
 
 type RowState = 'idle' | 'queued' | 'downloading' | 'paused' | 'error' | 'landed' | 'manual' | 'installed';
@@ -64,6 +67,7 @@ export function ModelSetup({ profile, showToast, onInstalled, variant = 'sidebar
   /** An imported workflow that lacks custom nodes as well; those are listed below the panel. */
   alsoNeedsNodes?: boolean;
 }) {
+  useLanguage();
   const reduced = useReducedMotion();
   const { state, landed, start: startDownload, pause, discard } = useModelDownloads();
   // Remembered with each download, so the top pill can bring people back to this panel.
@@ -98,7 +102,7 @@ export function ModelSetup({ profile, showToast, onInstalled, variant = 'sidebar
     }, 6000);
     return () => window.clearInterval(timer);
   }, [waitingOnComfy]);
-  const name = profile.displayName || profile.label || 'This model';
+  const name = profile.displayName || profile.label || t('This model');
 
   // Remember every part seen missing here; the ones no longer missing are in place.
   let memory = setupMemory.get(profile.id);
@@ -133,19 +137,19 @@ export function ModelSetup({ profile, showToast, onInstalled, variant = 'sidebar
     setRecommendation(keys, true)
       .then(() => {
         onInstalled();
-        showToast('Won’t show this again', 'success', {
-          action: { label: 'Undo', onClick: () => { setRecommendation(keys, false).then(() => { setDismissedNow(false); onInstalled(); }).catch(() => null); } }
+        showToast(t("Won’t show this again"), 'success', {
+          action: { label: t("Undo"), onClick: () => { setRecommendation(keys, false).then(() => { setDismissedNow(false); onInstalled(); }).catch(() => null); } }
         });
       })
-      .catch((error) => { setDismissedNow(false); showToast(error instanceof Error ? error.message : 'Couldn’t save that', 'error'); });
+      .catch((error) => { setDismissedNow(false); showToast(error instanceof Error ? fromServer(error.message) : t('Couldn’t save that'), 'error'); });
   };
   const run = async (action: () => Promise<unknown>) => {
     try {
       await action();
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Download failed';
+      const message = error instanceof Error ? error.message : msg('Download failed');
       if (/(not|isn.t) on this computer/i.test(message)) setRemote(true);
-      showToast(message, 'error');
+      showToast(fromServer(message), 'error');
     }
   };
 
@@ -164,12 +168,12 @@ export function ModelSetup({ profile, showToast, onInstalled, variant = 'sidebar
 
   if (!missing.length && shownDone?.length) {
     return (
-      <section className={cn('model-setup', `is-${variant}`, 'is-ready')} aria-label={alsoNeedsNodes ? 'Files in place' : `${name} is ready`} role="status">
+      <section className={cn('model-setup', `is-${variant}`, 'is-ready')} aria-label={alsoNeedsNodes ? t("Files in place") : t("{name} is ready", { name })} role="status">
         <header className="model-setup-head">
           <div>
             {/* Files alone do not make an imported workflow ready while its custom nodes are missing. */}
-            <strong>{alsoNeedsNodes ? `${shownDone.length === 1 ? 'Its file is' : 'Its files are'} in place` : `${name} is ready`}</strong>
-            <span>{alsoNeedsNodes ? 'Only the custom nodes below are missing.' : shownDone.length === 1 ? 'The missing part is in place.' : shownDone.length === 2 ? 'Both missing parts are in place.' : `All ${shownDone.length} missing parts are in place.`}</span>
+            <strong>{alsoNeedsNodes ? shownDone.length === 1 ? t("Its file is in place") : t("Its files are in place") : t("{name} is ready", { name })}</strong>
+            <span>{alsoNeedsNodes ? t("Only the custom nodes below are missing.") : shownDone.length === 1 ? t("The missing part is in place.") : shownDone.length === 2 ? t("Both missing parts are in place.") : tn(shownDone.length, "All {n} missing parts are in place.", "All {n} missing parts are in place.")}</span>
           </div>
         </header>
         <ul className="model-setup-list">
@@ -219,7 +223,7 @@ export function ModelSetup({ profile, showToast, onInstalled, variant = 'sidebar
   const short = startable.length > 1 ? [...perDisk.values()].find((disk) => disk.need > disk.free) : undefined;
   const getAll = () => {
     if (short) {
-      showToast(`Not enough space. These need ${formatBytes(short.need)} and the disk has ${formatBytes(short.free)} free. Free up space or get them one at a time.`, 'error');
+      showToast(t("Not enough space. These need {size} and the disk has {free} free. Free up space or get them one at a time.", { size: formatBytes(short.need), free: formatBytes(short.free) }), 'error');
       return;
     }
     run(async () => { for (const row of startable) await start(row.download!.id); });
@@ -233,36 +237,37 @@ export function ModelSetup({ profile, showToast, onInstalled, variant = 'sidebar
   // An older ComfyUI cannot run this family at all, whatever gets downloaded.
   const outdated = missing.some((item) => item.part === 'comfy' && !item.nodePack);
   const manual = rows.some((row) => row.rowState === 'manual');
-  const title = moving ? 'Downloading'
-    : optional ? 'Recommended'
-    : outdated ? 'Update ComfyUI first'
-    : pack ? `Add ${pack.name} to ComfyUI`
-    : fetchable === missing.length ? `Needs ${missing.length} more file${missing.length === 1 ? '' : 's'}` : 'Not ready yet';
-  const subtitle = optional ? (missing.length === 1 && missing[0].detail ? missing[0].detail : `${name} runs now, and works better with ${missing.length === 1 ? 'this' : 'these'}.`)
-    : outdated ? `${name} needs a newer ComfyUI. Update it before downloading the rest.`
-    : pack ? `${name} needs custom nodes that don’t come with ComfyUI.`
-    : alsoNeedsNodes ? `${name} needs ${missing.length === 1 ? 'this file' : 'these files'} and the custom nodes listed below.`
+  const single = missing.length === 1;
+  const title = moving ? t('Downloading')
+    : optional ? t('Recommended')
+    : outdated ? t('Update ComfyUI first')
+    : pack ? t('Add {pack} to ComfyUI', { pack: pack.name })
+    : fetchable === missing.length ? tn(missing.length, 'Needs {n} more file', 'Needs {n} more files') : t('Not ready yet');
+  const subtitle = optional ? (single && missing[0].detail ? fromServer(missing[0].detail) : single ? t('{name} runs now, and works better with this.', { name }) : t('{name} runs now, and works better with these.', { name }))
+    : outdated ? t('{name} needs a newer ComfyUI. Update it before downloading the rest.', { name })
+    : pack ? t('{name} needs custom nodes that don’t come with ComfyUI.', { name })
+    : alsoNeedsNodes ? (single ? t('{name} needs this file and the custom nodes listed below.', { name }) : t('{name} needs these files and the custom nodes listed below.', { name }))
     : profile.encoderBuiltIn === false && profile.source === 'checkpoint'
-    ? 'This checkpoint doesn’t include everything it needs.'
-    : `${name} runs once ${missing.length === 1 ? 'this is' : 'these are'} in place.`;
+    ? t('This checkpoint doesn’t include everything it needs.')
+    : single ? t('{name} runs once this is in place.', { name }) : t('{name} runs once these are in place.', { name });
   // Parts already in place keep their place in the list, ticked, until the set is done.
   const order = [...(memory?.keys() || [])];
   const rowFor = new Map(rows.map((row) => [partKey(row.item), row]));
 
   return (
-    <section className={cn('model-setup', `is-${variant}`)} aria-label="Files this model needs">
+    <section className={cn('model-setup', `is-${variant}`)} aria-label={t("Files this model needs")}>
       <header className="model-setup-head">
         <div>
           <strong>{title}</strong>
-          <span>{short && !moving ? `These need ${formatBytes(short.need)} and the disk has ${formatBytes(short.free)} free.` : subtitle}</span>
+          <span>{short && !moving ? t("These need {size} and the disk has {free} free.", { size: formatBytes(short.need), free: formatBytes(short.free) }) : subtitle}</span>
         </div>
         {profile.setupGuide ? (
           // A family with its own guided setup: the same parts, with the choices that come before them.
-          <button type="button" className="btn" onClick={() => openFamilySetup(profile.setupGuide!, profile.id)}>Guided setup</button>
+          <button type="button" className="btn" onClick={() => openFamilySetup(profile.setupGuide!, profile.id)}>{t("Guided setup")}</button>
         ) : null}
         {startable.length > 1 && !outdated ? (
           <button type="button" className={cn('btn', short ? 'is-ghost' : 'is-primary')} onClick={getAll}>
-            <Download size={14} /> Get all{remainingBytes ? ` · ${formatBytes(remainingBytes)}${sizeUnknown ? '+' : ''}` : ''}
+            <Download size={14} />{t("Get all")}{remainingBytes ? ` · ${formatBytes(remainingBytes)}${sizeUnknown ? '+' : ''}` : ''}
           </button>
         ) : null}
       </header>
@@ -291,10 +296,10 @@ export function ModelSetup({ profile, showToast, onInstalled, variant = 'sidebar
                 </motion.div>
               ) : null}
             </AnimatePresence>
-            {rowState === 'error' ? <p className="model-setup-error">{current?.error || 'The download stopped.'}</p> : null}
-            {rowState === 'error' && current?.needsBrowser ? <p className="model-setup-detail">Or add a Hugging Face token in Settings › Models, then try again here.</p> : null}
+            {rowState === 'error' ? <p className="model-setup-error">{fromServer(current?.error) || t("The download stopped.")}</p> : null}
+            {rowState === 'error' && current?.needsBrowser ? <p className="model-setup-detail">{t("Or add a Hugging Face token in Settings › Models, then try again here.")}</p> : null}
             {download && download.id !== item.downloads[0]?.id && downloadFor(state, item.downloads[0].file)?.status === 'error' && (rowState === 'downloading' || rowState === 'queued')
-              ? <p className="model-setup-detail">{item.downloads[0].file} wasn’t available, so this version is downloading instead.</p>
+              ? <p className="model-setup-detail">{t("{file} wasn’t available, so this version is downloading instead.", { file: item.downloads[0].file })}</p>
               : null}
             {download && item.downloads.length > 1 && !remote && rowState !== 'landed' && rowState !== 'downloading' && rowState !== 'queued' ? (
               <OtherVersions
@@ -304,9 +309,9 @@ export function ModelSetup({ profile, showToast, onInstalled, variant = 'sidebar
               />
             ) : null}
             {/* A row with its own download says enough; the where-to-put-it line is for the rest. */}
-            {rowState === 'manual' || (rowState === 'idle' && remote) ? <p className="model-setup-detail">{item.detail}</p> : null}
+            {rowState === 'manual' || (rowState === 'idle' && remote) ? <p className="model-setup-detail">{fromServer(item.detail)}</p> : null}
             {item.nodePack ? (
-              <NodeInstall pack={item.nodePack} plan={item.install} autoInstall={item.autoInstall} showToast={showToast} onRestarted={onInstalled} afterRestart={`${name} is ready after that.`} />
+              <NodeInstall pack={item.nodePack} plan={item.install} autoInstall={item.autoInstall} showToast={showToast} onRestarted={onInstalled} afterRestart={t("{name} is ready after that.", { name })} />
             ) : item.command ? (
               <div className="model-setup-command"><ShellCommand plan={item.command} showToast={showToast} /></div>
             ) : null}
@@ -316,20 +321,20 @@ export function ModelSetup({ profile, showToast, onInstalled, variant = 'sidebar
       </ul>
       {stuck && !moving && !remote ? (
         <div className="model-setup-restart">
-          <p>Downloaded, but ComfyUI hasn’t listed it yet. Restart ComfyUI to load it.</p>
+          <p>{t("Downloaded, but ComfyUI hasn’t listed it yet. Restart ComfyUI to load it.")}</p>
           <ComfyRestart compact onBack={onInstalled} />
         </div>
       ) : null}
       {optional && missing.some((item) => item.dismissKey) && !moving ? (
-        <button type="button" className="btn is-ghost model-setup-recheck" onClick={() => dismissRecommended(missing.filter((item) => item.dismissKey).map((item) => item.dismissKey!))}>Don’t show again</button>
+        <button type="button" className="btn is-ghost model-setup-recheck" onClick={() => dismissRecommended(missing.filter((item) => item.dismissKey).map((item) => item.dismissKey!))}>{t("Don’t show again")}</button>
       ) : null}
       {waitingOnComfy ? (
-        <div className="model-setup-watch"><Watcher lastChecked={lookedAt}>{outdated ? 'Watching for the ComfyUI update…' : 'Watching for the nodes…'}</Watcher></div>
+        <div className="model-setup-watch"><Watcher lastChecked={lookedAt}>{outdated ? t("Watching for the ComfyUI update…") : t("Watching for the nodes…")}</Watcher></div>
       ) : null}
       {manual && !moving && !waitingOnComfy ? (
-        <button type="button" className="btn is-ghost model-setup-recheck" onClick={onInstalled}><RefreshCw size={13} /> Check again</button>
+        <button type="button" className="btn is-ghost model-setup-recheck" onClick={onInstalled}><RefreshCw size={13} />{t("Check again")}</button>
       ) : null}
-      {remote ? <p className="model-setup-note">{thisComputer ? 'ComfyUI runs on another computer. Put these files in its model folders there, then rescan.' : 'Add these on the computer running HEISS UI.'}</p> : null}
+      {remote ? <p className="model-setup-note">{thisComputer ? t("ComfyUI runs on another computer. Put these files in its model folders there, then rescan.") : t("Add these on the computer running HEISS UI.")}</p> : null}
     </section>
   );
 }
@@ -337,7 +342,7 @@ export function ModelSetup({ profile, showToast, onInstalled, variant = 'sidebar
 /** Who publishes a build, as a short line: Comfy-Org's own repackaging, or the community converter's name. */
 function sourceLine(download: PartDownload) {
   const size = formatBytes(download.bytes);
-  const who = download.source === 'Comfy-Org' ? 'Comfy-Org' : download.source ? `${download.source} (community)` : '';
+  const who = download.source === 'Comfy-Org' ? 'Comfy-Org' : download.source ? t('{source} (community)', { source: download.source }) : '';
   return [size, who].filter(Boolean).join(' · ');
 }
 
@@ -347,24 +352,26 @@ function sourceLine(download: PartDownload) {
  * need to open this.
  */
 function OtherVersions({ downloads, current, onPick }: { downloads: PartDownload[]; current: PartDownload; onPick: (download: PartDownload) => void }) {
+  useLanguage();
   const [open, setOpen] = React.useState(false);
   const others = downloads.filter((entry) => entry.id !== current.id);
   if (!others.length) return null;
   return (
     <div className={cn('model-setup-versions', open && 'is-open')}>
       <button type="button" className="model-setup-versions-toggle" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
-        {current.file === downloads[0].file ? `Other version${others.length === 1 ? '' : 's'}` : 'All versions'} <em>{others.length}</em> <ChevronDown size={12} />
+        {/* i18n-ignore: a label and its count */}
+        {current.file === downloads[0].file ? tn(others.length, "Other version", "Other versions") : t("All versions")} <em>{others.length}</em> <ChevronDown size={12} />
       </button>
       {open ? (
         <ul>
           <li className="is-current">
             <span><strong>{breakable(current.file)}</strong><small>{sourceLine(current)}</small></span>
-            <em>Selected</em>
+            <em>{t("Selected")}</em>
           </li>
           {others.map((entry) => (
             <li key={entry.id}>
-              <span><strong>{breakable(entry.file)}</strong><small>{sourceLine(entry)}{entry.onDisk ? ' · already downloaded' : ''}</small></span>
-              <button type="button" className="btn is-ghost" onClick={() => { setOpen(false); onPick(entry); }}><Download size={13} /> Download</button>
+              <span><strong>{breakable(entry.file)}</strong><small>{sourceLine(entry)}{entry.onDisk ? ` · ${t("already downloaded")}` : ''}</small></span>
+              <button type="button" className="btn is-ghost" onClick={() => { setOpen(false); onPick(entry); }}><Download size={13} />{t("Download")}</button>
             </li>
           ))}
         </ul>
@@ -380,6 +387,8 @@ function breakable(text: string) {
 
 /** The part's dot, name and whatever sits on the right; shared by live and finished rows. */
 function SetupRowHead({ item, rowState, children }: { item: MissingPart; rowState: RowState; children?: React.ReactNode }) {
+  useLanguage();
+  const hint = partHint[item.part] && t(partHint[item.part]!);
   const ticked = rowState === 'landed' || rowState === 'installed';
   return (
     <div className="model-setup-row">
@@ -387,8 +396,8 @@ function SetupRowHead({ item, rowState, children }: { item: MissingPart; rowStat
         {ticked ? <Check size={11} strokeWidth={3} /> : null}
       </span>
       <div className="model-setup-copy">
-        <small title={partHint[item.part]}>{partVerb[item.part]}{partHint[item.part] ? <span className="model-setup-hint"> · {partHint[item.part]}</span> : null}</small>
-        <strong>{breakable(item.label)}</strong>
+        <small title={hint}>{t(partVerb[item.part])}{hint ? <span className="model-setup-hint"> · {hint}</span> : null}</small>
+        <strong>{breakable(fromServer(item.label))}</strong>
       </div>
       <div className="model-setup-actions">{children}</div>
     </div>
@@ -396,26 +405,28 @@ function SetupRowHead({ item, rowState, children }: { item: MissingPart; rowStat
 }
 
 function SetupRowShell({ item, rowState }: { item: MissingPart; rowState: RowState }) {
+  useLanguage();
   return (
     <li className={cn('model-setup-item', `is-${rowState}`)}>
-      <SetupRowHead item={item} rowState={rowState}><span className="model-setup-meta">In place</span></SetupRowHead>
+      <SetupRowHead item={item} rowState={rowState}><span className="model-setup-meta">{t("In place")}</span></SetupRowHead>
     </li>
   );
 }
 
 function progressLine(current: ModelDownload, rowState: RowState) {
   const pct = current.totalBytes ? Math.floor((current.receivedBytes / current.totalBytes) * 100) : 0;
-  if (rowState === 'queued') return current.receivedBytes ? `Waiting · resumes at ${pct}%` : 'Waiting for the previous file';
-  if (rowState === 'paused') return `Paused at ${pct}% · ${formatBytes(current.receivedBytes)} of ${formatBytes(current.totalBytes)}`;
-  if (current.reconnecting) return `Connection dropped at ${pct}% · reconnecting (try ${current.reconnecting} of 3)…`;
-  if (current.verifying) return `${formatBytes(current.totalBytes)} · checking the file…`;
+  if (rowState === 'queued') return current.receivedBytes ? t('Waiting · resumes at {percent}%', { percent: pct }) : t('Waiting for the previous file');
+  if (rowState === 'paused') return t('Paused at {percent}% · {received} of {total}', { percent: pct, received: formatBytes(current.receivedBytes), total: formatBytes(current.totalBytes) });
+  if (current.reconnecting) return t('Connection dropped at {percent}% · reconnecting (try {attempt} of 3)…', { percent: pct, attempt: Number(current.reconnecting) });
+  if (current.verifying) return t('{size} · checking the file…', { size: formatBytes(current.totalBytes) });
   const speed = current.bytesPerSecond || 0;
   const eta = speed > 0 && current.totalBytes ? formatEta((current.totalBytes - current.receivedBytes) / speed) : '';
-  return [`${pct}%`, current.receivedBytes ? `${formatBytes(current.receivedBytes)} of ${formatBytes(current.totalBytes)}` : formatBytes(current.totalBytes), speed > 0 ? `${formatBytes(speed)}/s` : 'connecting', eta].filter(Boolean).join(' · ');
+  return [`${pct}%`, current.receivedBytes ? t('{received} of {total}', { received: formatBytes(current.receivedBytes), total: formatBytes(current.totalBytes) }) : formatBytes(current.totalBytes), speed > 0 ? `${formatBytes(speed)}/s` : t('connecting'), eta].filter(Boolean).join(' · ');
 }
 
 /** Throwing away gigabytes takes a second tap: the first one asks, then it resets. */
 function DiscardButton({ file, receivedBytes, onDiscard }: { file: string; receivedBytes: number; onDiscard: () => void }) {
+  useLanguage();
   const [asking, setAsking] = React.useState(false);
   React.useEffect(() => {
     if (!asking) return;
@@ -423,9 +434,9 @@ function DiscardButton({ file, receivedBytes, onDiscard }: { file: string; recei
     return () => window.clearTimeout(timer);
   }, [asking]);
   if (asking) {
-    return <button type="button" className="btn is-danger-soft" onClick={() => { setAsking(false); onDiscard(); }}>Discard {formatBytes(receivedBytes) || 'it'}?</button>;
+    return <button type="button" className="btn is-danger-soft" onClick={() => { setAsking(false); onDiscard(); }}>{receivedBytes ? t("Discard {size}?", { size: formatBytes(receivedBytes) }) : t("Discard it?")}</button>;
   }
-  return <button type="button" className="btn is-ghost is-icon" aria-label={`Discard partial download of ${file}`} title="Discard" onClick={() => setAsking(true)}><X size={14} /></button>;
+  return <button type="button" className="btn is-ghost is-icon" aria-label={t("Discard partial download of {file}", { file })} title={t("Discard")} onClick={() => setAsking(true)}><X size={14} /></button>;
 }
 
 function RowActions({ rowState, download, current, remote, run, start, pause, discard }: {
@@ -438,36 +449,37 @@ function RowActions({ rowState, download, current, remote, run, start, pause, di
   pause: (id: string) => Promise<unknown>;
   discard: (id: string) => Promise<unknown>;
 }) {
+  useLanguage();
   if (!download) return null;
   const link = (
-    <a className="btn is-ghost is-icon" href={download.url.replace('/resolve/', '/blob/')} target="_blank" rel="noreferrer" aria-label={`Open ${download.file} on Hugging Face`} title={download.file}>
+    <a className="btn is-ghost is-icon" href={download.url.replace('/resolve/', '/blob/')} target="_blank" rel="noreferrer" aria-label={t("Open {file} on Hugging Face", { file: download.file })} title={download.file}>
       <ExternalLink size={14} />
     </a>
   );
   if (rowState === 'downloading' || rowState === 'queued') {
-    return <button type="button" className="btn is-ghost is-icon" aria-label={`Pause ${download.file}`} title="Pause" onClick={() => run(() => pause(current?.id || download.id))}><Pause size={14} /></button>;
+    return <button type="button" className="btn is-ghost is-icon" aria-label={t("Pause {name}", { name: download.file })} title={t("Pause")} onClick={() => run(() => pause(current?.id || download.id))}><Pause size={14} /></button>;
   }
   if (rowState === 'paused') {
     return (
       <>
-        <button type="button" className="btn" onClick={() => run(() => start(download.id))}><Play size={13} /> Resume</button>
+        <button type="button" className="btn" onClick={() => run(() => start(download.id))}><Play size={13} />{t("Resume")}</button>
         <DiscardButton file={download.file} receivedBytes={current?.receivedBytes || 0} onDiscard={() => run(() => discard(download.id))} />
       </>
     );
   }
   if (rowState === 'error' && current?.needsBrowser) {
     // Gated: only a logged-in browser can fetch it, so the way on is its page.
-    return <a className="btn" href={download.url.replace('/resolve/', '/blob/')} target="_blank" rel="noreferrer"><ExternalLink size={13} /> Hugging Face</a>;
+    return <a className="btn" href={download.url.replace('/resolve/', '/blob/')} target="_blank" rel="noreferrer"><ExternalLink size={13} />Hugging Face</a>;
   }
   if (rowState === 'error') {
-    return <button type="button" className="btn" onClick={() => run(() => start(download.id))}><RotateCw size={13} /> {current?.retryable === false ? 'Try again' : 'Resume'}</button>;
+    return <button type="button" className="btn" onClick={() => run(() => start(download.id))}><RotateCw size={13} /> {current?.retryable === false ? t("Try again") : t("Resume")}</button>;
   }
-  if (rowState === 'landed') return <span className="model-setup-meta">In place</span>;
+  if (rowState === 'landed') return <span className="model-setup-meta">{t("In place")}</span>;
   return (
     <>
       {!remote ? (
         <button type="button" className="btn" onClick={() => run(() => start(download.id))} title={[download.file, download.source].filter(Boolean).join(' · ')}>
-          <Download size={14} /> {download.bytes ? formatBytes(download.bytes) : 'Get'}
+          <Download size={14} /> {download.bytes ? formatBytes(download.bytes) : t("Get")}
         </button>
       ) : null}
       {link}

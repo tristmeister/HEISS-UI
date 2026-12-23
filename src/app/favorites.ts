@@ -1,5 +1,6 @@
 import React from 'react';
 import { apiJson } from './api';
+import { fromServer, t } from '../i18n/core.js';
 import type { GalleryItem } from './types';
 import type { ShowToast } from './toast';
 
@@ -61,7 +62,7 @@ export function useFavorites({ patchGalleryItems, removeGalleryItems, setActive,
       if (!favorite && latest.current.search.favorites && leaving.length) latest.current.removeGalleryItems(leaving);
     } catch (error) {
       apply(!favorite);
-      latest.current.showToast(error instanceof Error ? error.message : "Couldn’t save the star", "error");
+      latest.current.showToast(error instanceof Error ? fromServer(error.message) : t("Couldn’t save the star"), "error");
     }
   }, []);
 }
